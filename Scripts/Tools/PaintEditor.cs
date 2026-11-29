@@ -535,7 +535,7 @@ namespace Sabresaurus.SabreCSG
 
             Ray ray = HandleUtility.GUIPointToWorldRay(Event.current.mousePosition);
 
-            Polygon polygon = csgModel.RaycastBuiltPolygons(ray);
+            Polygon polygon = csgModel.RaycastBuiltPolygons(ray, out _, out _);
 
             if (polygon != null)
             {

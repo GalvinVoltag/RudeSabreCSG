@@ -168,7 +168,7 @@ namespace Sabresaurus.SabreCSG
                 if (!EditorHelper.IsMousePositionInIMGUIRect(e.mousePosition, ToolbarRect))
                 {
                     Ray ray = HandleUtility.GUIPointToWorldRay(Event.current.mousePosition);
-                    Polygon polygon = csgModel.RaycastBuiltPolygons(ray);
+                    Polygon polygon = csgModel.RaycastBuiltPolygons(ray, out _, out _);
 
                     if (polygon != null)
                     {
@@ -367,7 +367,7 @@ namespace Sabresaurus.SabreCSG
                 if (!EditorHelper.IsMousePositionInIMGUIRect(e.mousePosition, ToolbarRect))
                 {
                     Ray ray = HandleUtility.GUIPointToWorldRay(Event.current.mousePosition);
-                    Polygon polygon = csgModel.RaycastBuiltPolygons(ray);
+                    Polygon polygon = csgModel.RaycastBuiltPolygons(ray, out _, out _);
 
                     if (polygon != null)
                     {
@@ -480,8 +480,19 @@ namespace Sabresaurus.SabreCSG
                         undoRecorded = true;
                     }
 
-                    TransformUVs(UVUtility.TranslateUV, new UVUtility.TransformData(uvDelta, 0), recordUndo);
+                    foreach (var polygon in selectedSourcePolygons)
+                    {
+                        TransformUVs(polygon, 
+                            transformationMethod: UVUtility.TranslateUV, 
+                            transformData: new UVUtility.TransformData(uvDelta, 0), 
+                            recordUndo);
+                    }
 
+                    foreach (var brush in matchedBrushes.Values)
+                    {
+                        brush.BrushCache.SetUnbuilt();
+                    }
+                    
                     lastWorldPoint = currentWorldPoint;
 
                     e.Use();
@@ -587,7 +598,7 @@ namespace Sabresaurus.SabreCSG
             if (!EditorHelper.IsMousePositionInIMGUIRect(e.mousePosition, ToolbarRect))
             {
                 Ray ray = HandleUtility.GUIPointToWorldRay(Event.current.mousePosition);
-                Polygon polygon = csgModel.RaycastBuiltPolygons(ray);
+                Polygon polygon = csgModel.RaycastBuiltPolygons(ray, out _, out _);
 
                 if (polygon != null)
                 {
@@ -631,7 +642,7 @@ namespace Sabresaurus.SabreCSG
             if (!EditorHelper.IsMousePositionInIMGUIRect(e.mousePosition, ToolbarRect))
             {
                 Ray ray = HandleUtility.GUIPointToWorldRay(Event.current.mousePosition);
-                Polygon polygon = csgModel.RaycastBuiltPolygons(ray);
+                Polygon polygon = csgModel.RaycastBuiltPolygons(ray, out _, out _);
 
                 if (polygon != null)
                 {
@@ -987,7 +998,7 @@ namespace Sabresaurus.SabreCSG
                 && (!SabreInput.AnyModifiersSet(e) || SabreInput.IsModifier(e, EventModifiers.Control) || SabreInput.IsModifier(e, EventModifiers.Shift) || SabreInput.IsModifier(e, EventModifiers.Control | EventModifiers.Shift)))
             {
                 Ray ray = HandleUtility.GUIPointToWorldRay(Event.current.mousePosition);
-                Polygon polygon = csgModel.RaycastBuiltPolygons(ray);
+                Polygon polygon = csgModel.RaycastBuiltPolygons(ray, out _, out _);
 
                 // Hovered polygon
                 if (polygon != null)
@@ -1233,7 +1244,7 @@ namespace Sabresaurus.SabreCSG
             }
 
             // Inform the brush cache that the polygons have changed, but that a rebuild isn't necessary
-            brush.RecachePolygons(true);
+            brush.RecachePolygons(false);
             EditorHelper.SetDirty(brush as PrimitiveBrush);
         }
 

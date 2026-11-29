@@ -130,6 +130,8 @@ namespace Sabresaurus.SabreCSG
 			if(forceRebuild)
 			{				
 				buildContext.ClearAll();
+				foreach (MeshFilter filter in meshGroup.GetComponentsInChildren<MeshFilter>())
+					UnityEngine.Object.DestroyImmediate(filter.sharedMesh);
 				meshGroup.DestroyChildrenImmediate();
 			}
 
@@ -152,6 +154,10 @@ namespace Sabresaurus.SabreCSG
 
 			PolygonEntry[] newVisualPolygonIndex = new PolygonEntry[totalPolygons];
 			PolygonEntry[] newCollisionPolygonIndex = new PolygonEntry[totalPolygons];
+			
+			// bake indexes
+			var indexOf = new Dictionary<BrushCache,int>(allBrushCaches.Length);
+			for (int i = 0; i < allBrushCaches.Length; i++) indexOf[allBrushCaches[i]] = i;
 
 			int polygonUniqueID = 0;
 
@@ -190,7 +196,7 @@ namespace Sabresaurus.SabreCSG
 				foreach (BrushCache brushCache in allBrushCaches[brushIndex].IntersectingVisualBrushCaches) 
 				{
 					// TODO: This is slower than it needs to be
-					int otherIndex = Array.IndexOf(allBrushCaches, brushCache);
+					int otherIndex = indexOf[brushCache];
 					if (otherIndex == -1) continue;
 					if (shouldBuildVisible[otherIndex] || !brushes[otherIndex].IsVisible) 
 						continue;
@@ -204,7 +210,7 @@ namespace Sabresaurus.SabreCSG
 					foreach (BrushCache brushCache2 in allBrushCaches[otherIndex].IntersectingVisualBrushCaches) 
 					{
 						// TODO: This is slower than it needs to be
-						int otherIndex2 = Array.IndexOf(allBrushCaches, brushCache2);
+						int otherIndex2 = indexOf[brushCache2];
 						if (otherIndex2 == -1 || shouldBuildVisible[otherIndex2] || !brushes[otherIndex2].IsVisible)
 							continue;
 						
@@ -232,28 +238,24 @@ namespace Sabresaurus.SabreCSG
 					onProgressChange(0);
 				}
 			}
+
 			
 			
-			// bake indexes
-			var indexOf = new Dictionary<BrushCache,int>(allBrushCaches.Length);
-			for (int i = 0; i < allBrushCaches.Length; i++) indexOf[allBrushCaches[i]] = i;
-			
-			
+			Prepare(rootTransform);
 			for (int index = 0; index < allBrushCaches.Length; index++)
 			{
 				if (!shouldBuildVisible[index]) continue;
 				
 				BrushCache current = allBrushCaches[index];
 				
-				
 				List<Polygon> builtPolygons = BrushBuilder.Build(new BrushSnapshot
 				{
 					Index = index,
 					Cache = current,
 					Earlier = current.IntersectingVisualBrushCaches
-						.Where(bc => indexOf[bc] < index).ToArray(),
+						.Where(bc => indexOf[bc] < index),
 					Later = current.IntersectingVisualBrushCaches
-						.Where(bc => indexOf[bc] > index).ToArray()
+						.Where(bc => indexOf[bc] > index)
 				});
 				brushesBuilt++;
 				
@@ -273,6 +275,8 @@ namespace Sabresaurus.SabreCSG
 
 				if (builtPolygons.Count == 0) continue;
 				
+				buildContext.SetVisualMapping(brushes[index], builtPolygons);
+				
 				if (buildSettings.SubdivideVisualMesh)
 				{
 					builtPolygons = GridSubdivide(builtPolygons,
@@ -281,18 +285,19 @@ namespace Sabresaurus.SabreCSG
 					current.SetVisualBuiltPolygons(builtPolygons);
 				}
 				
-				buildContext.SetVisualMapping(brushes[index], builtPolygons);
-				
 				if (builtPolygons.Count == 0)
 				{
 					// Debug.LogWarning("skipping empty brush");
 					continue;
 				}
 
-				Prepare(rootTransform);
 				GameObject builtMesh = BuildBrushVisualMesh(brushes[index].name, builtPolygons);
 				builtMesh.transform.SetParent(meshGroup, false);
-				if (brushes[index].builtMesh != null) UnityEngine.Object.DestroyImmediate(brushes[index].builtMesh.gameObject);
+				if (brushes[index].builtMesh != null)
+				{
+					UnityEngine.Object.DestroyImmediate(brushes[index].builtMesh.GetComponent<MeshFilter>().sharedMesh);
+					UnityEngine.Object.DestroyImmediate(brushes[index].builtMesh.gameObject);
+				}
 				brushes[index].builtMesh = builtMesh.transform;
 			}
 			

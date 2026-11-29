@@ -287,19 +287,17 @@ namespace Sabresaurus.SabreCSG
             Assembly[] allAssemblies = AppDomain.CurrentDomain.GetAssemblies();
             foreach (Assembly assembly in allAssemblies)
             {
-                if (assembly.FullName.StartsWith("Assembly-CSharp"))
-                {
-                    Type[] types = assembly.GetTypes();
+                if (!assembly.FullName.StartsWith("Assembly-CSharp")) continue;
+                Type[] types = assembly.GetTypes();
 
-                    for (int i = 0; i < types.Length; i++)
+                foreach (var t in types)
+                {
+                    MethodInfo[] methods = t.GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+                    foreach (var t1 in methods)
                     {
-                        MethodInfo[] methods = types[i].GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
-                        for (int j = 0; j < methods.Length; j++)
+                        if (Attribute.IsDefined(t1, typeof(PostProcessCSGBuildAttribute)))
                         {
-                            if (Attribute.IsDefined(methods[j], typeof(PostProcessCSGBuildAttribute)))
-                            {
-                                methods[j].Invoke(null, new object[] { meshGroupTransform });
-                            }
+                            t1.Invoke(null, new object[] { meshGroupTransform });
                         }
                     }
                 }
@@ -308,9 +306,9 @@ namespace Sabresaurus.SabreCSG
             // Inform all the scripts implementing IPostBuildListener on this model and inside it that a build finished
             IPostBuildListener[] postBuildListeners = this.transform.GetComponentsInChildren<IPostBuildListener>();
 
-            for (int i = 0; i < postBuildListeners.Length; i++)
+            foreach (var Listener in postBuildListeners)
             {
-                postBuildListeners[i].OnBuildFinished(meshGroupTransform);
+                Listener.OnBuildFinished(meshGroupTransform);
             }
         }
 
@@ -343,30 +341,54 @@ namespace Sabresaurus.SabreCSG
                 return false;
             }
         }
+        
 
-        public Polygon RaycastBuiltPolygons(Ray ray)
+        public Polygon RaycastBuiltPolygons(Ray ray, out float distance, out Brush brush)
         {
-            if (BuildContext.VisualPolygons != null)
-            {
-                float distance = 0;
-                return GeometryHelper.RaycastPolygons(BuildContext.VisualPolygons, ray, out distance);
-            }
-            else
-            {
+            brush = null;
+            distance = float.MaxValue;
+
+            if (brushes == null || brushes.Count == 0)
                 return null;
+
+            foreach (Brush B in brushes)
+            {
+                if (!B || !B.IsVisible || !B.gameObject.activeInHierarchy)
+                    continue;
+
+                if (!B.BrushCache.Bounds.IntersectRay(ray, out var dist))
+                    continue;
+
+                if (dist > distance)
+                    continue;
+
+                distance = dist;
+                brush = B;
             }
+
+            if (brush == null) return null;
+            return GeometryHelper.RaycastPolygons(brush.BrushCache.builtVisualPolygons, ray, out distance);
+
         }
 
         public List<PolygonRaycastHit> RaycastBuiltPolygonsAll(Ray ray)
         {
-            if (BuildContext.VisualPolygons != null)
+            if (brushes == null || brushes.Count == 0) return null;
+            
+            List<PolygonRaycastHit> results = new List<PolygonRaycastHit>();
+
+            foreach (var B in brushes)
             {
-                return GeometryHelper.RaycastPolygonsAll(BuildContext.VisualPolygons, ray);
+                if (!B || !B.IsVisible || !B.gameObject.activeInHierarchy)
+                    continue;
+
+                if (B.BrushCache.Bounds.IntersectRay(ray, out var dist))
+                    results.AddRange(GeometryHelper.RaycastPolygonsAll(B.BrushCache.builtVisualPolygons, ray));
             }
-            else
-            {
-                return null;
-            }
+
+            if (results.Count == 0) return null;
+
+            return results;
         }
 
         public Brush FindBrushFromPolygon(Polygon sourcePolygon)

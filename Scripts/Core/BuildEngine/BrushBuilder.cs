@@ -5,6 +5,7 @@ using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
 using System;
+using System.Linq;
 using System.Reflection;
 
 namespace Sabresaurus.SabreCSG
@@ -13,8 +14,8 @@ namespace Sabresaurus.SabreCSG
 	{
 		public BrushCache Cache;
 		public int Index;
-		public BrushCache[] Earlier;
-		public BrushCache[] Later;
+		public IEnumerable<BrushCache> Earlier;
+		public IEnumerable<BrushCache> Later;
 		public List<Polygon> BuiltVisualPolygons;
 	}
 	
@@ -28,8 +29,8 @@ namespace Sabresaurus.SabreCSG
 
 			BrushCache brushCache = snapshot.Cache;
 			int brushIndex = snapshot.Index;
-			BrushCache[] earlier = snapshot.Earlier;
-			BrushCache[] later = snapshot.Later;
+			IEnumerable<BrushCache> earlier = snapshot.Earlier;
+			IEnumerable<BrushCache> later = snapshot.Later;
 			
 			List<Polygon> builtPolygons = new List<Polygon>();
 			firstPolygonUID = brushCache.Polygons[0].UniqueIndex;
@@ -43,12 +44,17 @@ namespace Sabresaurus.SabreCSG
 					brushChunks.AddFirst(new BrushChunk(new List<Polygon>(brushCache.Polygons.DeepCopy())));
 
 					List<Polygon> excludedPolygons = new List<Polygon>();
-					foreach (BrushCache intersectingBrush in earlier)
+
+					var earlierArray = earlier as BrushCache[] ?? earlier.ToArray();
+					
+					foreach (BrushCache b in earlierArray)
+						if (b != null)
+							SplitBy(brushChunks, b);
+					
+					foreach (BrushCache intersectingBrush in earlierArray)
 					{
 						if(intersectingBrush == null)
 							continue;
-						
-						SplitBy(brushChunks, intersectingBrush);
 						
 						if(intersectingBrush.Mode == CSGMode.Add)
 						{
@@ -368,7 +374,7 @@ namespace Sabresaurus.SabreCSG
 
 					// Well inside the brush, so restore it
 					excludedPolygons[i].ExcludeFromFinal = false;
-					excludedPolygons.Remove(excludedPolygons[i]);
+					excludedPolygons.RemoveAt(i);
 					i--;
 				}
 				else if(distanceInside >= -1e-5f)
@@ -380,7 +386,7 @@ namespace Sabresaurus.SabreCSG
 						MarkPolygonRestored(relativeIndex, polygonsRemoved);
 
 						excludedPolygons[i].ExcludeFromFinal = false;
-						excludedPolygons.Remove(excludedPolygons[i]);
+						excludedPolygons.RemoveAt(i);
 						i--;
 					}
 				}

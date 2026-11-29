@@ -74,6 +74,9 @@ namespace Sabresaurus.SabreCSG
 
 			return true;
 		}
+        
+        
+        
         /// <summary>
         /// Raycasts a series of polygons, returning the hit polygons in order from the ray origin
         /// </summary>
@@ -99,12 +102,12 @@ namespace Sabresaurus.SabreCSG
                         continue;
                     }
 
-                    if (GeometryHelper.RaycastPolygon(polygons[i], ray, polygonSkin))
+                    if (GeometryHelper.RaycastPolygon(polygons[i], ray, out float rayDistance, polygonSkin: polygonSkin))
                     {
                         // Get the real hit point by testing the ray against the polygon's plane
                         Plane plane = polygons[i].Plane;
 
-                        float rayDistance;
+                        // float rayDistance;
                         plane.Raycast(ray, out rayDistance);
                         Vector3 hitPoint = ray.GetPoint(rayDistance);
 
@@ -138,41 +141,37 @@ namespace Sabresaurus.SabreCSG
 			float closestSquareDistance = float.PositiveInfinity;
 			hitDistance = 0;
 
-			if(polygons != null)
+			if (polygons == null) return null;
+			// 
+			foreach (var polygon in polygons)
 			{
-				// 
-				for (int i = 0; i < polygons.Count; i++) 
+				// Skip if polygon is excluded
+				if(polygon.ExcludeFromFinal)
+					continue;
+
+				// Skip any polygons that are facing away from the ray
+				if(Vector3.Dot(polygon.Plane.normal, ray.direction) > 0)
+					continue;
+
+				// Skip if ray did not hit
+				if (!GeometryHelper.RaycastPolygon(polygon, ray, out float rayDistance, polygonSkin: polygonSkin)) 
+					continue;
+				
+				// Get the real hit point by testing the ray against the polygon's plane
+				Plane plane = polygon.Plane;
+
+				// float rayDistance;
+				plane.Raycast(ray, out rayDistance);
+				Vector3 hitPoint = ray.GetPoint(rayDistance);
+
+				// Find the square distance from the camera to the hit point (squares used for speed)
+				float squareDistance = (ray.origin - hitPoint).sqrMagnitude;
+				// If the distance is closer than the previous closest polygon, use this one.
+				if(squareDistance < closestSquareDistance)
 				{
-					if(polygons[i].ExcludeFromFinal)
-					{
-						continue;
-					}
-
-					// Skip any polygons that are facing away from the ray
-					if(Vector3.Dot(polygons[i].Plane.normal, ray.direction) > 0)
-					{
-						continue;
-					}
-
-					if(GeometryHelper.RaycastPolygon(polygons[i], ray, polygonSkin))
-					{
-						// Get the real hit point by testing the ray against the polygon's plane
-						Plane plane = polygons[i].Plane;
-
-						float rayDistance;
-						plane.Raycast(ray, out rayDistance);
-						Vector3 hitPoint = ray.GetPoint(rayDistance);
-
-						// Find the square distance from the camera to the hit point (squares used for speed)
-						float squareDistance = (ray.origin - hitPoint).sqrMagnitude;
-						// If the distance is closer than the previous closest polygon, use this one.
-						if(squareDistance < closestSquareDistance)
-						{
-							closestPolygon = polygons[i];
-							closestSquareDistance = squareDistance;
-							hitDistance = rayDistance;
-						}
-					}
+					closestPolygon = polygon;
+					closestSquareDistance = squareDistance;
+					hitDistance = rayDistance;
 				}
 			}
 
@@ -185,62 +184,57 @@ namespace Sabresaurus.SabreCSG
 		/// <returns><c>true</c>, if polygon was raycasted, <c>false</c> otherwise.</returns>
 		/// <param name="polygon">Polygon.</param>
 		/// <param name="ray">Ray.</param>
+		/// <param name="ray">Ray.</param>
+		/// <param name="distance">distance of ray hit</param>
 		/// <param name="polygonSkin">Polygon skin.</param>
-		/// 
+		/// <param name="polygonSkin">Optional polygon skin that allows the polygon to be made slightly larger by displacing its vertices.</param>
 		/// <summary>
 		/// Raycasts a polygons, returning <c>true</c> if a hit occurred; otherwise <c>false</c>
 		/// </summary>
 		/// <returns><c>true</c> if a hit occurred; otherwise <c>false</c></returns>
 		/// <param name="polygons">Source polygon to raycast against.</param>
-		/// <param name="ray">Ray.</param>
 		/// <param name="hitDistance">If a hit ocurred, this is how far along the ray the hit was.</param>
-		/// <param name="polygonSkin">Optional polygon skin that allows the polygon to be made slightly larger by displacing its vertices.</param>
-		public static bool RaycastPolygon(Polygon polygon, Ray ray, float polygonSkin = 0)
+		public static bool RaycastPolygon(Polygon polygon, Ray ray, out float distance, float polygonSkin = 0)
 		{
 			// Note: This probably won't work if the ray and polygon are coplanar, but right now that's not a usecase
 //			polygon.CalculatePlane();
 			Plane plane = polygon.Plane;
-			float distance = 0;
 
 			// First of all find if and where the ray hit's the polygon's plane
-			if(plane.Raycast(ray, out distance))
+			if (!plane.Raycast(ray, out distance)) 
+				return false;
+			
+			Vector3 hitPoint = ray.GetPoint(distance);
+
+			// Now find out if the point on the polygon plane is behind each polygon edge
+			for (int i = 0; i < polygon.Vertices.Length; i++) 
 			{
-				Vector3 hitPoint = ray.GetPoint(distance);
+				Vector3 point1 = polygon.Vertices[i].Position;
+				Vector3 point2 = polygon.Vertices[(i+1)%polygon.Vertices.Length].Position;
 
-				// Now find out if the point on the polygon plane is behind each polygon edge
-				for (int i = 0; i < polygon.Vertices.Length; i++) 
+				Vector3 edge = point2 - point1; // Direction from a vertex to the next
+				Vector3 polygonNormal = plane.normal;
+
+				// Cross product of the edge with the polygon's normal gives the edge's normal
+				Vector3 edgeNormal = Vector3.Cross(edge, polygonNormal);
+
+				Vector3 edgeCenter = (point1+point2) * 0.5f;
+
+				if(polygonSkin != 0)
 				{
-					Vector3 point1 = polygon.Vertices[i].Position;
-					Vector3 point2 = polygon.Vertices[(i+1)%polygon.Vertices.Length].Position;
-
-					Vector3 edge = point2 - point1; // Direction from a vertex to the next
-					Vector3 polygonNormal = plane.normal;
-
-					// Cross product of the edge with the polygon's normal gives the edge's normal
-					Vector3 edgeNormal = Vector3.Cross(edge, polygonNormal);
-
-					Vector3 edgeCenter = (point1+point2) * 0.5f;
-
-					if(polygonSkin != 0)
-					{
-						edgeCenter += edgeNormal.normalized * polygonSkin;
-					}
-
-					Vector3 pointToEdgeCentroid = edgeCenter - hitPoint;
-
-					// If the point is outside an edge this will return a negative value
-					if(Vector3.Dot(edgeNormal, pointToEdgeCentroid) < 0)
-					{
-						return false;
-					}
+					edgeCenter += edgeNormal.normalized * polygonSkin;
 				}
 
-				return true;
+				Vector3 pointToEdgeCentroid = edgeCenter - hitPoint;
+
+				// If the point is outside an edge this will return a negative value
+				if(Vector3.Dot(edgeNormal, pointToEdgeCentroid) < 0)
+				{
+					return false;
+				}
 			}
-			else
-			{
-				return false;
-			}
+
+			return true;
 		}
 		
 		/// <summary>
