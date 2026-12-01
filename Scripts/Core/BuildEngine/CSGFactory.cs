@@ -248,15 +248,13 @@ namespace Sabresaurus.SabreCSG
 				
 				BrushCache current = allBrushCaches[index];
 				
-				List<Polygon> builtPolygons = BrushBuilder.Build(new BrushSnapshot
-				{
-					Index = index,
-					Cache = current,
-					Earlier = current.IntersectingVisualBrushCaches
-						.Where(bc => indexOf[bc] < index),
-					Later = current.IntersectingVisualBrushCaches
-						.Where(bc => indexOf[bc] > index)
-				});
+				List<Polygon> builtPolygons = BrushBuilder.Build(
+					Cache: current,
+					Earlier: current.IntersectingVisualBrushCaches
+						.Where(bc => indexOf[bc] < index).ToArray(),
+					Later: current.IntersectingVisualBrushCaches
+						.Where(bc => indexOf[bc] > index).ToArray()
+				);
 				brushesBuilt++;
 				
 				current.SetBuilt();

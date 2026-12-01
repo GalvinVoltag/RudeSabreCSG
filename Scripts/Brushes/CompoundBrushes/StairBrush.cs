@@ -2,6 +2,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Sabresaurus.SabreCSG
@@ -58,7 +59,7 @@ namespace Sabresaurus.SabreCSG
         public float StepHeightSpacing { get { return stepHeightSpacing; } set { stepHeightSpacing = value; } }
 
         /// <summary>
-        /// Whether to automatically determine the best step depth.
+        /// Whether to automaticaflly determine the best step depth.
         /// </summary>
         [SerializeField]
 		bool autoDepth = false;
@@ -104,6 +105,9 @@ namespace Sabresaurus.SabreCSG
         /// </summary>
         /// <value><c>true</c> to fill steps to the bottom to make a solid staircase; otherwise, <c>false</c>.</value>
         public bool FillToBottom { get { return fillToBottom; } set { fillToBottom = value; } }
+
+        public override BrushCache[] cache => generatedBrushes.Select(brush => brush.cache[0]).ToArray();
+        // ^^^ All generated brushes are guaranteed to be cube brushes unless user messes with them ^^^
 
         /// <summary>
         /// Gets the beautiful name of the brush used in auto-generation of the hierarchy name.

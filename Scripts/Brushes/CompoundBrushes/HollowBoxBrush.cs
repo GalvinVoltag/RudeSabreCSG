@@ -3,6 +3,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Sabresaurus.SabreCSG
@@ -25,6 +26,10 @@ namespace Sabresaurus.SabreCSG
                 wallThickness = value;
             }
         }
+
+        public override BrushCache[] cache => generatedBrushes.Select(brush => brush.cache[0]).ToArray();
+        // ^^^ All generated brushes are guaranteed to be cube brushes unless user messes with them ^^^
+
 
         /// <summary>
         /// Gets the beautiful name of the brush used in auto-generation of the hierarchy name.

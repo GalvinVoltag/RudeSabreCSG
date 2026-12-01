@@ -10,48 +10,35 @@ using System.Reflection;
 
 namespace Sabresaurus.SabreCSG
 {
-	internal sealed class BrushSnapshot
-	{
-		public BrushCache Cache;
-		public int Index;
-		public IEnumerable<BrushCache> Earlier;
-		public IEnumerable<BrushCache> Later;
-		public List<Polygon> BuiltVisualPolygons;
-	}
-	
 	internal static class BrushBuilder
 	{
-		static int firstPolygonUID = 0; // Not sure about this
+		// static int firstPolygonUID = 0; // Not sure about this
 
-		internal static List<Polygon> Build(BrushSnapshot snapshot)
+		internal static List<Polygon> Build(
+			BrushCache Cache,
+			BrushCache[] Earlier,
+			BrushCache[] Later)
 		{
-			bool isCollisionPass = false;
-
-			BrushCache brushCache = snapshot.Cache;
-			int brushIndex = snapshot.Index;
-			IEnumerable<BrushCache> earlier = snapshot.Earlier;
-			IEnumerable<BrushCache> later = snapshot.Later;
-			
 			List<Polygon> builtPolygons = new List<Polygon>();
-			firstPolygonUID = brushCache.Polygons[0].UniqueIndex;
-			switch (brushCache.Mode)
+			int firstPolygonUID = Cache.Polygons[0].UniqueIndex;
+			switch (Cache.Mode)
 			{
 				case CSGMode.Add:
 				{
-					int[] polygonsRemoved = new int[brushCache.Polygons.Length];
+					int[] polygonsRemoved = new int[Cache.Polygons.Length];
 					
 					LinkedList<BrushChunk> brushChunks = new LinkedList<BrushChunk>();
-					brushChunks.AddFirst(new BrushChunk(new List<Polygon>(brushCache.Polygons.DeepCopy())));
+					brushChunks.AddFirst(new BrushChunk(new List<Polygon>(Cache.Polygons.DeepCopy())));
 
 					List<Polygon> excludedPolygons = new List<Polygon>();
 
-					var earlierArray = earlier as BrushCache[] ?? earlier.ToArray();
+					// var earlierArray = Earlier as BrushCache[] ?? Earlier.ToArray();
 					
-					foreach (BrushCache b in earlierArray)
+					foreach (BrushCache b in Earlier)
 						if (b != null)
 							SplitBy(brushChunks, b);
 					
-					foreach (BrushCache intersectingBrush in earlierArray)
+					foreach (BrushCache intersectingBrush in Earlier)
 					{
 						if(intersectingBrush == null)
 							continue;
@@ -61,31 +48,31 @@ namespace Sabresaurus.SabreCSG
 							// // Split the chunks so that polygons can be removed as necessary
 							// SplitBy(brushChunks, intersectingBrushCaches[i]);
 							//  Remove any polygons that are contained in an earlier addition
-							RemoveInteriorPolygons(brushChunks, intersectingBrush, excludedPolygons, polygonsRemoved);
+							RemoveInteriorPolygons(brushChunks, intersectingBrush, excludedPolygons, polygonsRemoved, firstPolygonUID);
 						}
 						else if (intersectingBrush.Mode == CSGMode.Subtract)
 						{
 							// Restore any polygons that were removed when inside an addition but are now inside a subsequent subtraction
-							RestoreInteriorPolygons(brushChunks, intersectingBrush, excludedPolygons, polygonsRemoved);
+							RestoreInteriorPolygons(brushChunks, intersectingBrush, excludedPolygons, polygonsRemoved, firstPolygonUID);
 						}
 					}
 
-					foreach (BrushCache intersectingBrush in later)
+					foreach (BrushCache intersectingBrush in Later)
 					{
 						if(intersectingBrush == null)
 							continue;
 						
-						SplitAndRemove(brushChunks, intersectingBrush, polygonsRemoved);
+						SplitAndRemove(brushChunks, intersectingBrush, polygonsRemoved, firstPolygonUID);
 						
 						if(intersectingBrush.Mode == CSGMode.Add)
 						{
 							// Remove any polygons that will be contrained by a later additive brush
-							RemoveInteriorPolygons(brushChunks, intersectingBrush, excludedPolygons, polygonsRemoved);
+							RemoveInteriorPolygons(brushChunks, intersectingBrush, excludedPolygons, polygonsRemoved, firstPolygonUID);
 						}
 						else if (intersectingBrush.Mode == CSGMode.Subtract)
 						{
 							// If the later brush is subtractive, extract any subtractive polygons and add to these chunks
-							ExtractSubtractionPolygons(brushCache, brushChunks, intersectingBrush, isCollisionPass);
+							ExtractSubtractionPolygons(Cache, brushChunks, intersectingBrush);
 						}
 					}
 
@@ -111,7 +98,7 @@ namespace Sabresaurus.SabreCSG
 								}
 							}
 							// Add in polygon from the source polygons
-							builtPolygons.Add(brushCache.Polygons[i].DeepCopy());
+							builtPolygons.Add(Cache.Polygons[i].DeepCopy());
 						}
 					}
 
@@ -131,13 +118,13 @@ namespace Sabresaurus.SabreCSG
 					builtPolygons = newBuiltPolygons;
 
 					// Finally, provide the brush cache with the built polygons
-					brushCache.SetVisualBuiltPolygons(builtPolygons);
+					Cache.SetVisualBuiltPolygons(builtPolygons);
 					
 					break;
 				}
 				case CSGMode.Subtract:
 				{
-					brushCache.SetVisualBuiltPolygons(brushCache.BuiltVisualPolygons);
+					Cache.SetVisualBuiltPolygons(Cache.BuiltVisualPolygons);
 					break;
 				}
 			}
@@ -147,7 +134,7 @@ namespace Sabresaurus.SabreCSG
 		
 		
 
-		private static void ExtractSubtractionPolygons(BrushCache brushCacheSource, LinkedList<BrushChunk> brushChunks, BrushCache removee, bool isCollisionPass)
+		private static void ExtractSubtractionPolygons(BrushCache brushCacheSource, LinkedList<BrushChunk> brushChunks, BrushCache removee)
 		{
 			Polygon[] polygons = removee.Polygons;
             for (LinkedListNode<BrushChunk> current = brushChunks.First; current != null; current = current.Next)
@@ -189,16 +176,8 @@ namespace Sabresaurus.SabreCSG
 								}
 
                                 currentPolygons[j] = previousPolygon;
-
-
-								if(isCollisionPass)
-								{
-									BrushCache.NotifyOfStolenCollisionPolygon(removee, brushCacheSource, currentPolygons[j]);
-								}
-								else
-								{
-									BrushCache.NotifyOfStolenVisualPolygon(removee, brushCacheSource, currentPolygons[j]);
-								}
+                                
+								BrushCache.NotifyOfStolenVisualPolygon(removee, brushCacheSource, currentPolygons[j]);
 							}
 						}
 					}
@@ -301,7 +280,7 @@ namespace Sabresaurus.SabreCSG
 			return vertex;
 		}
 
-		private static void RemoveInteriorPolygons(LinkedList<BrushChunk> brushChunks, BrushCache removee, List<Polygon> excludedPolygons, int[] polygonsRemoved)
+		private static void RemoveInteriorPolygons(LinkedList<BrushChunk> brushChunks, BrushCache removee, List<Polygon> excludedPolygons, int[] polygonsRemoved, int firstPolygonUID)
 		{
 			// TODO: If a polygon is in a subtract last rather than an add it shold not be removed
 			Polygon[] polygons = removee.Polygons;
@@ -349,7 +328,7 @@ namespace Sabresaurus.SabreCSG
 			}
 		}
 
-		private static void RestoreInteriorPolygons(LinkedList<BrushChunk> brushChunks, BrushCache removee, List<Polygon> excludedPolygons, int[] polygonsRemoved)
+		private static void RestoreInteriorPolygons(LinkedList<BrushChunk> brushChunks, BrushCache removee, List<Polygon> excludedPolygons, int[] polygonsRemoved, int firstPolygonUID)
 		{
 			// TODO: If a polygon is in a subtract last rather than an add it shold not be removed
 			Polygon[] polygons = removee.Polygons;
@@ -422,7 +401,7 @@ namespace Sabresaurus.SabreCSG
 			}
 		}
 
-		private static void SplitAndRemove(LinkedList<BrushChunk> brushChunks, BrushCache removee, int[] polygonsRemoved)
+		private static void SplitAndRemove(LinkedList<BrushChunk> brushChunks, BrushCache removee, int[] polygonsRemoved, int firstPolygonUID)
 		{
 			Polygon[] polygons = removee.Polygons;
 			Plane[] splitPlanes = removee.SplitPlanes;

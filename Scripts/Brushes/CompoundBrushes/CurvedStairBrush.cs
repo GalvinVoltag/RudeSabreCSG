@@ -2,6 +2,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Sabresaurus.SabreCSG
@@ -128,6 +129,10 @@ namespace Sabresaurus.SabreCSG
         private Vector3 m_LastKnownExtents;
         /// <summary>The last known position of the compound brush to prevent movement on resizing the bounds.</summary>
         private Vector3 m_LastKnownPosition;
+
+        public override BrushCache[] cache => generatedBrushes.Select(brush => brush.cache[0]).ToArray();
+        // ^^^ All generated brushes are guaranteed to be single cached brushes unless user messes with them ^^^
+
 
         /// <summary>
         /// Gets the beautiful name of the brush used in auto-generation of the hierarchy name.

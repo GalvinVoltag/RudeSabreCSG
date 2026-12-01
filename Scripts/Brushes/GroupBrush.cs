@@ -17,6 +17,23 @@ namespace Sabresaurus.SabreCSG
         [SerializeField]
         protected Bounds localBounds = new Bounds(Vector3.zero, new Vector3(2, 2, 2));
 
+        protected BrushBase[] children = {};
+
+        public void RefreshChildren()
+        {
+            List<BrushBase> childBrushes = new List<BrushBase>();
+            foreach (Transform child in transform)
+            {
+                BrushBase bb = child.GetComponent<BrushBase>();
+                if (bb != null) childBrushes.Add(bb);
+            }
+            children = childBrushes.ToArray();
+
+            cacheCache = GetCaches();
+        }
+
+        public void OnTransformChildrenChanged() => RefreshChildren();
+
         /// <summary>
         /// Gets a value indicating whether this brush supports CSG operations. Setting this to false
         /// will hide CSG brush related options in the editor.
@@ -24,6 +41,18 @@ namespace Sabresaurus.SabreCSG
         /// </summary>
         /// <value><c>true</c> if this brush supports CSG operations; otherwise, <c>false</c>.</value>
         public override bool SupportsCsgOperations { get { return false; } }
+
+
+        public BrushCache[] cacheCache;
+        public override BrushCache[] cache => cacheCache;
+
+        public BrushCache[] GetCaches()
+        {
+            List<BrushCache> brushCaches = new List<BrushCache>();
+            foreach (var child in children)
+                brushCaches.AddRange(child.cache);
+            return brushCaches.ToArray();
+        }
 
         /// <summary>
         /// Gets the beautiful name of the brush used in auto-generation of the hierarchy name.
@@ -201,9 +230,8 @@ namespace Sabresaurus.SabreCSG
             base.Update();
             // encapsulate all of the child objects in our bounds.
             Bounds csgBounds = new Bounds();
-            foreach (Transform childTransform in transform)
+            foreach (BrushBase child in children)
             {
-                BrushBase child = childTransform.GetComponent<BrushBase>();
                 if (child == null) continue;
                 csgBounds.Encapsulate(child.GetBoundsLocalTo(transform));
             }

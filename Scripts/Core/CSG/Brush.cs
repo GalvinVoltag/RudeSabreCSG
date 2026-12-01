@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
 using UnityEngine;
+using UnityEngine.InputSystem.XR.Haptics;
 using UnityEngine.Serialization;
 
 namespace Sabresaurus.SabreCSG
@@ -64,6 +65,10 @@ namespace Sabresaurus.SabreCSG
 			return 0;
 		}
 	}
+	
+	/// <summary>
+	/// Class that is used to define a brush that owns one cache.
+	/// </summary>
 	public abstract class Brush : BrushBase
 	{
 		protected bool isBrushConvex = true;
@@ -71,6 +76,17 @@ namespace Sabresaurus.SabreCSG
 		[SerializeField]
 		protected BrushCache brushCache = null;
 
+		public BrushCache[] cacheCache = new BrushCache[1];
+
+		public override BrushCache[] cache
+		{
+			get
+			{
+				cacheCache[0] = brushCache;
+				return cacheCache;
+			}
+		}
+		
 		public bool IsBrushConvex {
 			get {
 				return isBrushConvex;

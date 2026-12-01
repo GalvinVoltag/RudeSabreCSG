@@ -213,6 +213,13 @@ namespace Sabresaurus.SabreCSG
             }
         }
 
+        internal static List<Polygon> Build(
+            IEnumerable<BrushCache> Earlier,
+            IEnumerable<BrushCache> Later)
+        {
+            return null;
+        }
+
         public void SetBrushController(BrushBase brushController)
         {
             this.brushController = brushController;

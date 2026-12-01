@@ -19,7 +19,12 @@ namespace Sabresaurus.SabreCSG
     [ExecuteInEditMode]
 	public abstract class BrushBase : MonoBehaviour
 	{
-		// public abstract List<Polygon> Build();
+		// We have a BrushCache field for fast iteration and access
+		// compound brushes return null.
+		/// <summary>
+		/// caches of this brush that contains its built polygons
+		/// </summary>
+		public abstract BrushCache[] cache { get; }
 		
 		[SerializeField]
 		protected CSGMode mode = CSGMode.Add;
