@@ -275,12 +275,13 @@ namespace Sabresaurus.SabreCSG
 				
 				buildContext.SetVisualMapping(brushes[index], builtPolygons);
 				
+				current.SetVisualBuiltPolygons(builtPolygons);
+				// don't let subdivision modify visual built polygons for... reasons?
 				if (buildSettings.SubdivideVisualMesh)
 				{
 					builtPolygons = GridSubdivide(builtPolygons,
 						brushes[index].transform,
 						buildSettings.SubdivisionCellSize);
-					current.SetVisualBuiltPolygons(builtPolygons);
 				}
 				
 				if (builtPolygons.Count == 0)

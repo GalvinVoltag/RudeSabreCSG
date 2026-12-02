@@ -2,8 +2,10 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Text;
+using SabreCSG.Modifiers;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -25,6 +27,28 @@ namespace Sabresaurus.SabreCSG
 		/// caches of this brush that contains its built polygons
 		/// </summary>
 		public abstract BrushCache[] cache { get; }
+
+		private BrushModifier[] modifiers = {};
+
+		public void AddModifier(BrushModifier modifier)
+		{
+			BrushModifier[] newModifiers = new BrushModifier[modifiers.Length + 1];
+			for (int i = 0; i < modifiers.Length; i++)
+				newModifiers[i] = modifiers[i];
+			modifiers = newModifiers;
+		}
+		
+		public void RemoveModifier(BrushModifier modifier)
+		{
+			if (!modifiers.Contains(modifier)) return;
+			BrushModifier[] newModifiers = new BrushModifier[modifiers.Length - 1];
+			for (int i = 0; i < newModifiers.Length; i++)
+				if (modifiers[i] != modifier)
+				{
+					newModifiers[i] = modifiers[i];
+				}
+			modifiers = newModifiers;
+		}
 		
 		[SerializeField]
 		protected CSGMode mode = CSGMode.Add;
