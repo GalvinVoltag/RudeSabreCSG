@@ -24,6 +24,18 @@ namespace Sabresaurus.SabreCSG
 		{
 			get;
 		}
+		
+		public override List<Polygon> Build(BrushCache[] Earlier, BrushCache[] Later, out bool changed)
+		{
+			changed = false;
+			List<Polygon> generatedPolygons = new List<Polygon>();
+			foreach (PrimitiveBrush brush in generatedBrushes)
+			{
+				generatedPolygons.AddRange(brush.Build(Earlier, Later, out bool change));
+				if (change) changed = true;
+			}
+			return generatedPolygons;
+		}
 
 		/// <summary>
 		/// Get the CSG Model that the brush is under

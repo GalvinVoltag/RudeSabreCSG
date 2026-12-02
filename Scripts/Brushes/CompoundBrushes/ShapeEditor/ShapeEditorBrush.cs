@@ -74,7 +74,7 @@ namespace Sabresaurus.SabreCSG.ShapeEditor
         [SerializeField]
         private bool isDirty = true;
 
-        public override BrushCache[] cache => generatedBrushes.Select(brush => brush.cache[0]).ToArray();
+        public override BrushCache[] caches => generatedBrushes.Select(brush => brush.caches[0]).ToArray();
         // ^^^ All generated brushes are guaranteed to be cube brushes unless user messes with them ^^^
 
 

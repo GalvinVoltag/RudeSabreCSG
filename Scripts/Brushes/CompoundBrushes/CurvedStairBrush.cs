@@ -130,7 +130,7 @@ namespace Sabresaurus.SabreCSG
         /// <summary>The last known position of the compound brush to prevent movement on resizing the bounds.</summary>
         private Vector3 m_LastKnownPosition;
 
-        public override BrushCache[] cache => generatedBrushes.Select(brush => brush.cache[0]).ToArray();
+        public override BrushCache[] caches => generatedBrushes.Select(brush => brush.caches[0]).ToArray();
         // ^^^ All generated brushes are guaranteed to be single cached brushes unless user messes with them ^^^
 
 

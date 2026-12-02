@@ -26,7 +26,9 @@ namespace Sabresaurus.SabreCSG
 		/// <summary>
 		/// caches of this brush that contains its built polygons
 		/// </summary>
-		public abstract BrushCache[] cache { get; }
+		public abstract BrushCache[] caches { get; }
+
+		public abstract List<Polygon> Build(BrushCache[] Earlier, BrushCache[] Later, out bool changed);
 
 		private BrushModifier[] modifiers = {};
 

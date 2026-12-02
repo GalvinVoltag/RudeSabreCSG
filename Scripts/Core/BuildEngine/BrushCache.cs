@@ -25,6 +25,8 @@ namespace Sabresaurus.SabreCSG
 
 		[SerializeField]
 		bool built = false;
+		
+		public bool shouldBuildVisual = false;
 
 		[SerializeField, FormerlySerializedAs("intersectingBrushes")]
 		List<Brush> intersectingVisualBrushes = new List<Brush>();
@@ -40,10 +42,7 @@ namespace Sabresaurus.SabreCSG
 
 		[SerializeField, FormerlySerializedAs("builtPolygons")]
 		internal List<Polygon> builtVisualPolygons = new List<Polygon>();
-
-		[SerializeField]
-		internal List<Polygon> builtCollisionPolygons = new List<Polygon>();
-
+		
 		[SerializeField]
 		bool collisionVisualEqual = false;
 
@@ -161,14 +160,6 @@ namespace Sabresaurus.SabreCSG
 			}
 		}
 
-		public List<Polygon> BuiltCollisionPolygons 
-		{
-			get 
-			{
-				return builtCollisionPolygons;
-			}
-		}
-
 		public bool CollisionVisualEqual
 		{
 			get
@@ -197,34 +188,6 @@ namespace Sabresaurus.SabreCSG
 					else
 					{
 						groups[polygon.UniqueIndex].Add(polygon);
-					}
-				}
-			}
-			return groups;
-		}
-
-		public Dictionary<int, List<Polygon>> GetGroupedBuiltCollisionPolygons()
-		{
-			Dictionary<int, List<Polygon>> groups = new Dictionary<int, List<Polygon>>();
-
-			int firstIndex = polygons[0].UniqueIndex;
-			int lastIndex = firstIndex + polygons.Length-1;
-
-			for (int i = 0; i < builtCollisionPolygons.Count; i++) 
-			{
-				Polygon polygon = builtCollisionPolygons[i];
-
-				int uniqueIndex = polygon.UniqueIndex;
-
-				if(uniqueIndex >= firstIndex && uniqueIndex <= lastIndex)
-				{
-					if(!groups.ContainsKey(uniqueIndex))
-					{
-						groups.Add(uniqueIndex, new List<Polygon>() { polygon } );
-					}
-					else
-					{
-						groups[uniqueIndex].Add(polygon);
 					}
 				}
 			}
@@ -438,7 +401,6 @@ namespace Sabresaurus.SabreCSG
 		public void ResetForBuild(PolygonEntry[] newVisualPolygonIndex, PolygonEntry[] newCollisionPolygonIndex)
 		{
 			builtVisualPolygons.Clear();
-			builtCollisionPolygons.Clear();
 
 			for (int i = 0; i < polygons.Length; i++) 
 			{
@@ -462,11 +424,6 @@ namespace Sabresaurus.SabreCSG
 		public void SetVisualBuiltPolygons(List<Polygon> builtVisualPolygons)
 		{
 			this.builtVisualPolygons = builtVisualPolygons;
-		}
-
-		public void SetCollisionBuiltPolygons(List<Polygon> builtCollisionPolygons)
-		{
-			this.builtCollisionPolygons = builtCollisionPolygons;
 		}
 
         internal static void NotifyOfStolenVisualPolygon(BrushCache mainCache, BrushCache brushCacheSource, Polygon newPolygon)
@@ -497,55 +454,10 @@ namespace Sabresaurus.SabreCSG
             }
         }
 
-        internal static void ReclaimStolenCollisionPolygons(BrushCache mainCache)
-        {
-            List<KeyValuePair<Polygon, BrushCache>> stolenCollisionPolygons = mainCache.stolenCollisionPolygons;
-
-            for (int i = 0; i < stolenCollisionPolygons.Count; i++)
-            {
-                // TODO: Does this actually remove all of them?
-                bool removed = stolenCollisionPolygons[i].Value.builtCollisionPolygons.Remove(stolenCollisionPolygons[i].Key);
-                if (removed)
-                {
-                    mainCache.builtCollisionPolygons.Add(stolenCollisionPolygons[i].Key);
-                }
-
-                stolenCollisionPolygons.RemoveAt(i);
-                i--;
-            }
-        }
-
         internal static Dictionary<int, List<Polygon>> OptimizeVisual(BrushCache mainCache)
         {
             // Get the polygons grouped by ID
             Dictionary<int, List<Polygon>> groupedPolygons = mainCache.GetGroupedBuiltVisualPolygons();
-            List<Polygon> allPolygons = new List<Polygon>();
-
-            foreach (KeyValuePair<int, List<Polygon>> row in groupedPolygons)
-            {
-                // Determine the polygon set that is optimal
-                List<Polygon> newPolygons = Optimizer.CalculateConvexHulls(row.Value);
-                // If the polygon set has actually changed
-                if (newPolygons != row.Value)
-                {
-                    // Replace the grouped polygons with the optimal set
-                    row.Value.Clear();
-                    row.Value.AddRange(newPolygons);
-                }
-                // Add the new polygons to the total list
-                allPolygons.AddRange(newPolygons);
-            }
-
-            // Set the built polygons for this cache from the newly calculated optimal polygons
-            mainCache.SetVisualBuiltPolygons(allPolygons);
-
-            return groupedPolygons;
-        }
-
-        internal static Dictionary<int, List<Polygon>> OptimizeCollision(BrushCache mainCache)
-        {
-            // Get the polygons grouped by ID
-            Dictionary<int, List<Polygon>> groupedPolygons = mainCache.GetGroupedBuiltCollisionPolygons();
             List<Polygon> allPolygons = new List<Polygon>();
 
             foreach (KeyValuePair<int, List<Polygon>> row in groupedPolygons)

@@ -78,7 +78,7 @@ namespace Sabresaurus.SabreCSG
 
 		public BrushCache[] cacheCache = new BrushCache[1];
 
-		public override BrushCache[] cache
+		public override BrushCache[] caches
 		{
 			get
 			{
@@ -98,7 +98,7 @@ namespace Sabresaurus.SabreCSG
 				return brushCache;
 			}
 		}
-
+		
 		public abstract Polygon[] GenerateTransformedPolygons();
 
 		public abstract void RecalculateBrushCache();

@@ -106,7 +106,8 @@ namespace Sabresaurus.SabreCSG
         /// <value><c>true</c> to fill steps to the bottom to make a solid staircase; otherwise, <c>false</c>.</value>
         public bool FillToBottom { get { return fillToBottom; } set { fillToBottom = value; } }
 
-        public override BrushCache[] cache => generatedBrushes.Select(brush => brush.cache[0]).ToArray();
+        public override BrushCache[] caches => generatedBrushes.Select(brush => brush.caches[0]).ToArray();
+        
         // ^^^ All generated brushes are guaranteed to be cube brushes unless user messes with them ^^^
 
         /// <summary>

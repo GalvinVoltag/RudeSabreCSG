@@ -213,11 +213,22 @@ namespace Sabresaurus.SabreCSG
             }
         }
 
-        internal static List<Polygon> Build(
-            IEnumerable<BrushCache> Earlier,
-            IEnumerable<BrushCache> Later)
+        public override List<Polygon> Build(
+            BrushCache[] Earlier,
+            BrushCache[] Later, out bool changed)
         {
-            return null;
+            List<Polygon> generatedPolygons = new List<Polygon>();
+            changed = false;
+            foreach (BrushCache cache in caches)
+            {
+                if (cache.shouldBuildVisual) generatedPolygons.AddRange(cache.builtVisualPolygons);
+                generatedPolygons.AddRange(BrushBuilder.Build(cache, Earlier, Later));
+                cache.SetVisualBuiltPolygons(generatedPolygons);
+                CSGFactory.buildContext.SetVisualMapping(this, generatedPolygons);
+                cache.SetBuilt();
+                changed = true;
+            }
+            return generatedPolygons;
         }
 
         public void SetBrushController(BrushBase brushController)
