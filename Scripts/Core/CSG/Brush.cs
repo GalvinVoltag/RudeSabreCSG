@@ -76,13 +76,14 @@ namespace Sabresaurus.SabreCSG
 		[SerializeField]
 		protected BrushCache brushCache = null;
 
-		public BrushCache[] cacheCache = new BrushCache[1];
+		public BrushCache[] cacheCache = new BrushCache[1] { null };
 
 		public override BrushCache[] caches
 		{
 			get
 			{
-				cacheCache[0] = brushCache;
+				if (brushCache != null && cacheCache[0] != brushCache)
+					cacheCache[0] = brushCache;
 				return cacheCache;
 			}
 		}

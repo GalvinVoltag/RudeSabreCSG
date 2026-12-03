@@ -1457,9 +1457,15 @@ namespace Sabresaurus.SabreCSG
 
             if (newMaterial != material)
             {
-                for (int i = 0; i < selectedSourcePolygons.Count; i++)
+                foreach (var polygon in selectedSourcePolygons)
                 {
-                    ChangePolygonMaterial(selectedSourcePolygons[i], newMaterial);
+                    ChangePolygonMaterial(polygon, newMaterial);
+                    matchedBrushes[polygon].RecachePolygons(false);
+                    foreach (var cache in matchedBrushes[polygon].caches)
+                    {
+                        cache.shouldBuildVisual = true;
+                        cache.SetUnbuilt();
+                    }
                 }
             }
         }

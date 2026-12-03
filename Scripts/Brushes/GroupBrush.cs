@@ -32,6 +32,11 @@ namespace Sabresaurus.SabreCSG
             cacheCache = GetCaches();
         }
 
+        public void OnEnable()
+        {
+            RefreshChildren();
+        }
+
         public void OnTransformChildrenChanged() => RefreshChildren();
 
         /// <summary>
@@ -45,18 +50,19 @@ namespace Sabresaurus.SabreCSG
 
         public BrushCache[] cacheCache;
         public override BrushCache[] caches => cacheCache;
-        public override List<Polygon> Build(BrushCache[] Earlier, BrushCache[] Later, out bool changed)
+        public override List<Polygon> Build(out bool changed)
         {
-            List<Polygon> result = new List<Polygon>();
             changed = false;
-
-            foreach (BrushBase child in children)
+            List<Polygon> generatedPolygons = new List<Polygon>();
+            if (!isActiveAndEnabled)
+                DestroyBuiltMesh();
+            for (int i=0; i< children.Length; i++)
             {
-                result.AddRange(child.Build(Earlier, Later, out bool change));
+                generatedPolygons.AddRange(children[i].Build(out bool change));
                 if (change) changed = true;
             }
-
-            return result;
+            if (!changed) return generatedPolygons;
+            return ApplyModifiers(generatedPolygons);
         }
 
         public BrushCache[] GetCaches()

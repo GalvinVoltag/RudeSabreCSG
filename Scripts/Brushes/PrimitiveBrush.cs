@@ -4,6 +4,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using SabreCSG.Modifiers;
 using UnityEngine;
 
 namespace Sabresaurus.SabreCSG
@@ -213,22 +214,34 @@ namespace Sabresaurus.SabreCSG
             }
         }
 
-        public override List<Polygon> Build(
-            BrushCache[] Earlier,
-            BrushCache[] Later, out bool changed)
+        public override List<Polygon> Build(out bool changed)
         {
-            List<Polygon> generatedPolygons = new List<Polygon>();
             changed = false;
+            List<Polygon> generatedPolygons = new List<Polygon>();
+            if (!isActiveAndEnabled)
+                DestroyBuiltMesh();
             foreach (BrushCache cache in caches)
             {
-                if (cache.shouldBuildVisual) generatedPolygons.AddRange(cache.builtVisualPolygons);
-                generatedPolygons.AddRange(BrushBuilder.Build(cache, Earlier, Later));
-                cache.SetVisualBuiltPolygons(generatedPolygons);
+                if (!cache.shouldBuildVisual)
+                {
+                    generatedPolygons.AddRange(cache.builtVisualPolygons);
+                    continue;
+                }
+                generatedPolygons.AddRange(BrushBuilder.Build(cache));
                 CSGFactory.buildContext.SetVisualMapping(this, generatedPolygons);
+                cache.SetVisualBuiltPolygons(generatedPolygons);
                 cache.SetBuilt();
+                cache.shouldBuildVisual = false;
                 changed = true;
             }
-            return generatedPolygons;
+            if (!changed) return generatedPolygons;
+            if (CSGFactory.buildSettings.SubdivideVisualMesh)
+            {
+                generatedPolygons = CSGFactory.GridSubdivide(generatedPolygons,
+                    transform,
+                    CSGFactory.buildSettings.SubdivisionCellSize);
+            }
+            return ApplyModifiers(generatedPolygons);
         }
 
         public void SetBrushController(BrushBase brushController)

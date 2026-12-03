@@ -2,6 +2,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using System.Reflection;
 
@@ -25,16 +26,20 @@ namespace Sabresaurus.SabreCSG
 			get;
 		}
 		
-		public override List<Polygon> Build(BrushCache[] Earlier, BrushCache[] Later, out bool changed)
+		public override BrushCache[] caches => generatedBrushes.Select(brush => brush.BrushCache).ToArray();
+		public override List<Polygon> Build(out bool changed)
 		{
 			changed = false;
 			List<Polygon> generatedPolygons = new List<Polygon>();
+			if (!isActiveAndEnabled)
+				DestroyBuiltMesh();
 			foreach (PrimitiveBrush brush in generatedBrushes)
 			{
-				generatedPolygons.AddRange(brush.Build(Earlier, Later, out bool change));
+				generatedPolygons.AddRange(brush.Build(out bool change));
 				if (change) changed = true;
 			}
-			return generatedPolygons;
+			if (!changed) return generatedPolygons;
+			return ApplyModifiers(generatedPolygons);
 		}
 
 		/// <summary>

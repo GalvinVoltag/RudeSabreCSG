@@ -14,10 +14,7 @@ namespace Sabresaurus.SabreCSG
 	{
 		// static int firstPolygonUID = 0; // Not sure about this
 
-		internal static List<Polygon> Build(
-			BrushCache Cache,
-			BrushCache[] Earlier,
-			BrushCache[] Later)
+		internal static List<Polygon> Build(BrushCache Cache)
 		{
 			List<Polygon> builtPolygons = new List<Polygon>();
 			int firstPolygonUID = Cache.Polygons[0].UniqueIndex;
@@ -33,46 +30,48 @@ namespace Sabresaurus.SabreCSG
 					List<Polygon> excludedPolygons = new List<Polygon>();
 
 					// var earlierArray = Earlier as BrushCache[] ?? Earlier.ToArray();
-					
-					foreach (BrushCache b in Earlier)
-						if (b != null)
-							SplitBy(brushChunks, b);
-					
-					foreach (BrushCache intersectingBrush in Earlier)
-					{
-						if(intersectingBrush == null)
-							continue;
-						
-						if(intersectingBrush.Mode == CSGMode.Add)
-						{
-							// // Split the chunks so that polygons can be removed as necessary
-							// SplitBy(brushChunks, intersectingBrushCaches[i]);
-							//  Remove any polygons that are contained in an earlier addition
-							RemoveInteriorPolygons(brushChunks, intersectingBrush, excludedPolygons, polygonsRemoved, firstPolygonUID);
-						}
-						else if (intersectingBrush.Mode == CSGMode.Subtract)
-						{
-							// Restore any polygons that were removed when inside an addition but are now inside a subsequent subtraction
-							RestoreInteriorPolygons(brushChunks, intersectingBrush, excludedPolygons, polygonsRemoved, firstPolygonUID);
-						}
-					}
 
-					foreach (BrushCache intersectingBrush in Later)
+					foreach (var cache in Cache.IntersectingVisualBrushCaches)
+					{
+						if (cache != null && cache.index < Cache.index)
+							SplitBy(brushChunks, cache);
+					}
+					
+					foreach (BrushCache intersectingBrush in Cache.IntersectingVisualBrushCaches)
 					{
 						if(intersectingBrush == null)
 							continue;
-						
-						SplitAndRemove(brushChunks, intersectingBrush, polygonsRemoved, firstPolygonUID);
-						
-						if(intersectingBrush.Mode == CSGMode.Add)
-						{
-							// Remove any polygons that will be contrained by a later additive brush
-							RemoveInteriorPolygons(brushChunks, intersectingBrush, excludedPolygons, polygonsRemoved, firstPolygonUID);
+
+						if (intersectingBrush.index < Cache.index) {
+							if (intersectingBrush.Mode == CSGMode.Add)
+							{
+								// // Split the chunks so that polygons can be removed as necessary
+								// SplitBy(brushChunks, intersectingBrushCaches[i]);
+								//  Remove any polygons that are contained in an earlier addition
+								RemoveInteriorPolygons(brushChunks, intersectingBrush, excludedPolygons,
+									polygonsRemoved, firstPolygonUID);
+							}
+							else if (intersectingBrush.Mode == CSGMode.Subtract)
+							{
+								// Restore any polygons that were removed when inside an addition but are now inside a subsequent subtraction
+								RestoreInteriorPolygons(brushChunks, intersectingBrush, excludedPolygons,
+									polygonsRemoved, firstPolygonUID);
+							}
 						}
-						else if (intersectingBrush.Mode == CSGMode.Subtract)
+						else
 						{
-							// If the later brush is subtractive, extract any subtractive polygons and add to these chunks
-							ExtractSubtractionPolygons(Cache, brushChunks, intersectingBrush);
+							SplitAndRemove(brushChunks, intersectingBrush, polygonsRemoved, firstPolygonUID);
+						
+							if(intersectingBrush.Mode == CSGMode.Add)
+							{
+								// Remove any polygons that will be contrained by a later additive brush
+								RemoveInteriorPolygons(brushChunks, intersectingBrush, excludedPolygons, polygonsRemoved, firstPolygonUID);
+							}
+							else if (intersectingBrush.Mode == CSGMode.Subtract)
+							{
+								// If the later brush is subtractive, extract any subtractive polygons and add to these chunks
+								ExtractSubtractionPolygons(Cache, brushChunks, intersectingBrush);
+							}
 						}
 					}
 

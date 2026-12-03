@@ -28,28 +28,32 @@ namespace Sabresaurus.SabreCSG
 		/// </summary>
 		public abstract BrushCache[] caches { get; }
 
-		public abstract List<Polygon> Build(BrushCache[] Earlier, BrushCache[] Later, out bool changed);
+		public abstract List<Polygon> Build(out bool changed);
 
-		private BrushModifier[] modifiers = {};
+		public virtual List<Polygon> ApplyModifiers(List<Polygon> polygons)
+		{
+			for (int i=modifiers.Count-1; i>=0; i--)
+			{
+				if (modifiers[i] == null)
+				{
+					modifiers.RemoveAt(i);
+					continue;
+				}
+				polygons = modifiers[i].ApplyModifier(polygons);
+			}
+			return polygons;
+		}
+
+		protected List<BrushModifier> modifiers = new List<BrushModifier>();
 
 		public void AddModifier(BrushModifier modifier)
 		{
-			BrushModifier[] newModifiers = new BrushModifier[modifiers.Length + 1];
-			for (int i = 0; i < modifiers.Length; i++)
-				newModifiers[i] = modifiers[i];
-			modifiers = newModifiers;
+			modifiers.Add(modifier);
 		}
 		
 		public void RemoveModifier(BrushModifier modifier)
 		{
-			if (!modifiers.Contains(modifier)) return;
-			BrushModifier[] newModifiers = new BrushModifier[modifiers.Length - 1];
-			for (int i = 0; i < newModifiers.Length; i++)
-				if (modifiers[i] != modifier)
-				{
-					newModifiers[i] = modifiers[i];
-				}
-			modifiers = newModifiers;
+			modifiers.Remove(modifier);
 		}
 		
 		[SerializeField]
@@ -304,10 +308,20 @@ namespace Sabresaurus.SabreCSG
 
 		protected virtual void OnDestroy()
 		{
+			DestroyBuiltMesh();
 			destroyed = true;
 		}
 
-        protected virtual void Awake()
+		public void DestroyBuiltMesh()
+		{
+			if (builtMesh == null) return;
+			var mf = builtMesh.GetComponent<MeshFilter>();
+			if (mf != null && mf.sharedMesh != null) DestroyImmediate(mf.sharedMesh);
+			DestroyImmediate(builtMesh.gameObject);
+			builtMesh = null;
+		}
+
+		protected virtual void Awake()
         {
             // if the brush name is equal to the auto-generated one,
             // we store the name so we can check for manual user changes.
@@ -315,7 +329,10 @@ namespace Sabresaurus.SabreCSG
                 previousHierarchyName = transform.name;
         }
 
-        protected virtual void Update() { }
+		protected virtual void Update()
+		{
+			
+		}
     }
 }
 

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Sabresaurus.SabreCSG;
 using UnityEngine;
 using Object = System.Object;
@@ -10,31 +12,43 @@ namespace SabreCSG.Modifiers
     [ExecuteInEditMode]
     public class BrushModifier : MonoBehaviour
     {
-        private BrushBase brush = null;
-        private CSGModelBase model = null;
-        
         private void OnEnable()
         {
-            brush = gameObject.GetComponent<BrushBase>();
-            model = gameObject.GetComponent<CSGModelBase>();
+            var brush = gameObject.GetComponent<BrushBase>();
+            var model = gameObject.GetComponent<CSGModelBase>();
             
             if (brush == null &&
                 model == null)
                 Destroy(this);
             
-            brush?.AddModifier(this);
-            Polygon poly;
+            if (brush)
+            {
+                brush.AddModifier(this);
+                foreach (var cache in brush.caches)
+                {
+                    cache.shouldBuildVisual = true;
+                    cache.SetUnbuilt();
+                }
+            }
         }
 
         private void OnDisable()
         {
-            brush = gameObject.GetComponent<BrushBase>();
-            model = gameObject.GetComponent<CSGModelBase>();
+            var brush = gameObject.GetComponent<BrushBase>();
+            var model = gameObject.GetComponent<CSGModelBase>();
             
-            brush?.RemoveModifier(this);
+            if (brush)
+            {
+                brush.RemoveModifier(this);
+                foreach (var cache in brush.caches)
+                {
+                    cache.shouldBuildVisual = true;
+                    cache.SetUnbuilt();
+                }
+            }
         }
 
-        public virtual Polygon[] ApplyModifier(Polygon[] polygons)
+        public virtual List<Polygon> ApplyModifier(List<Polygon> polygons)
         {
             return polygons;
         }

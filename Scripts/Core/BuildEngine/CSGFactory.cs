@@ -16,7 +16,7 @@ namespace Sabresaurus.SabreCSG
         const bool ENABLE_OPTIMIZE_GEOMETRY = false;
 
 		static List<Brush> brushes;
-		static CSGBuildSettings buildSettings;
+		public static CSGBuildSettings buildSettings;
 		public static CSGBuildContext.BuildContext buildContext;
 		static Transform rootTransform;
 		static MaterialMeshDictionary materialMeshDictionary;
@@ -156,8 +156,8 @@ namespace Sabresaurus.SabreCSG
 			PolygonEntry[] newCollisionPolygonIndex = new PolygonEntry[totalPolygons];
 			
 			// bake indexes
-			var indexOf = new Dictionary<BrushCache,int>(allBrushCaches.Length);
-			for (int i = 0; i < allBrushCaches.Length; i++) indexOf[allBrushCaches[i]] = i;
+			// var indexOf = new Dictionary<BrushCache,int>(allBrushCaches.Length);
+			for (int i = 0; i < allBrushCaches.Length; i++) allBrushCaches[i].index = i;
 
 			int polygonUniqueID = 0;
 
@@ -189,6 +189,12 @@ namespace Sabresaurus.SabreCSG
 				BrushCache currentCache = allBrushCaches[brushIndex];
 				if (allBrushCaches[brushIndex].Built || !brushes[brushIndex].IsVisible) 
 					continue;
+
+				if (forceRebuild)
+				{
+					currentCache.shouldBuildVisual = true;
+					brushesToBuild++;
+				}
 				
 				currentCache.shouldBuildVisual = true;
 				brushesToBuild++;
@@ -197,12 +203,12 @@ namespace Sabresaurus.SabreCSG
 				foreach (BrushCache brushCache in allBrushCaches[brushIndex].IntersectingVisualBrushCaches) 
 				{
 					// TODO: This is slower than it needs to be
-					int otherIndex = indexOf[brushCache];
+					int otherIndex = brushCache.index;
 					if (otherIndex == -1) continue;
-					if (currentCache.shouldBuildVisual || !brushes[otherIndex].IsVisible) 
+					if (brushCache.shouldBuildVisual || !brushes[otherIndex].IsVisible) 
 						continue;
 					
-					currentCache.shouldBuildVisual = true;
+					brushCache.shouldBuildVisual = true;
 					brushesToBuild++;
 
 					if (brushes[otherIndex].Mode != CSGMode.Subtract) 
@@ -211,12 +217,12 @@ namespace Sabresaurus.SabreCSG
 					foreach (BrushCache brushCache2 in allBrushCaches[otherIndex].IntersectingVisualBrushCaches) 
 					{
 						// TODO: This is slower than it needs to be
-						int otherIndex2 = indexOf[brushCache2];
 						BrushCache currentCache2 = allBrushCaches[otherIndex];
-						if (otherIndex2 == -1 || currentCache.shouldBuildVisual || !brushes[otherIndex2].IsVisible)
+						int otherIndex2 = brushCache2.index;
+						if (otherIndex2 == -1 || currentCache2.shouldBuildVisual || !brushes[otherIndex2].IsVisible)
 							continue;
 						
-						currentCache.shouldBuildVisual = true;
+						currentCache2.shouldBuildVisual = true;
 						brushesToBuild++;
 					}
 				}
@@ -244,33 +250,21 @@ namespace Sabresaurus.SabreCSG
 			
 			Prepare(rootTransform);
 
-			int index = 0;
 			foreach (Transform child in rootTransform)
 			{
 				// if (!allBrushCaches[index].shouldBuildVisual) continue;
 				
 				// BrushCache current = allBrushCaches[index];
-				BrushBase current = child.GetComponent<BrushBase>(); 
+				BrushBase current = child.GetComponent<BrushBase>();
+				if (current == null) continue;
 				
-				List<BrushCache> earlier = new List<BrushCache>();
-				foreach (var cache in current.caches)
+				if (current.caches == null)
 				{
-					earlier.AddRange(cache.IntersectingVisualBrushCaches
-						.Where(bc => indexOf[bc] < indexOf[cache]));
+					Debug.LogWarning("skipping brush", current);
+					continue;
 				}
 				
-				List<BrushCache> later = new List<BrushCache>();
-				foreach (var cache in current.caches)
-				{
-					later.AddRange(cache.IntersectingVisualBrushCaches
-						.Where(bc => indexOf[bc] > indexOf[cache]));
-				}
-				
-				List<Polygon> builtPolygons = current.Build(
-					Earlier: earlier.ToArray(),
-					Later: later.ToArray(),
-					out bool changed
-				);
+				List<Polygon> builtPolygons = current.Build(out bool changed);
 
 				if (!changed) continue;
 				
@@ -292,24 +286,15 @@ namespace Sabresaurus.SabreCSG
 				
 				// buildContext.SetVisualMapping(current, builtPolygons);
 				
-				// don't let subdivision modify visual built polygons for... reasons?
-				if (buildSettings.SubdivideVisualMesh)
-				{
-					builtPolygons = GridSubdivide(builtPolygons,
-						current.transform,
-						buildSettings.SubdivisionCellSize);
-				}
 
-				GameObject builtMesh = BuildBrushVisualMesh(brushes[index].name, builtPolygons);
+				GameObject builtMesh = BuildBrushVisualMesh(current.name, builtPolygons);
 				builtMesh.transform.SetParent(meshGroup, false);
-				if (brushes[index].builtMesh != null)
+				if (current.builtMesh != null)
 				{
-					UnityEngine.Object.DestroyImmediate(brushes[index].builtMesh.GetComponent<MeshFilter>().sharedMesh);
-					UnityEngine.Object.DestroyImmediate(brushes[index].builtMesh.gameObject);
+					UnityEngine.Object.DestroyImmediate(current.builtMesh.GetComponent<MeshFilter>().sharedMesh);
+					UnityEngine.Object.DestroyImmediate(current.builtMesh.gameObject);
 				}
-				brushes[index].builtMesh = builtMesh.transform;
-
-				index++;
+				current.builtMesh = builtMesh.transform;
 			}
 			
 			time1 = DateTime.Now;

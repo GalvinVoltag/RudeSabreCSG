@@ -25,6 +25,8 @@ namespace Sabresaurus.SabreCSG
 
 		[SerializeField]
 		bool built = false;
+
+		public int index = -1;
 		
 		public bool shouldBuildVisual = false;
 
