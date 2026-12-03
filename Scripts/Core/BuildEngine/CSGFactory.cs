@@ -194,6 +194,7 @@ namespace Sabresaurus.SabreCSG
 				{
 					currentCache.shouldBuildVisual = true;
 					brushesToBuild++;
+					continue;
 				}
 				
 				currentCache.shouldBuildVisual = true;
@@ -203,6 +204,7 @@ namespace Sabresaurus.SabreCSG
 				foreach (BrushCache brushCache in allBrushCaches[brushIndex].IntersectingVisualBrushCaches) 
 				{
 					// TODO: This is slower than it needs to be
+					if (brushCache == null) continue;
 					int otherIndex = brushCache.index;
 					if (otherIndex == -1) continue;
 					if (brushCache.shouldBuildVisual || !brushes[otherIndex].IsVisible) 
@@ -217,8 +219,8 @@ namespace Sabresaurus.SabreCSG
 					foreach (BrushCache brushCache2 in allBrushCaches[otherIndex].IntersectingVisualBrushCaches) 
 					{
 						// TODO: This is slower than it needs to be
-						BrushCache currentCache2 = allBrushCaches[otherIndex];
 						int otherIndex2 = brushCache2.index;
+						BrushCache currentCache2 = allBrushCaches[otherIndex2];
 						if (otherIndex2 == -1 || currentCache2.shouldBuildVisual || !brushes[otherIndex2].IsVisible)
 							continue;
 						
@@ -282,7 +284,11 @@ namespace Sabresaurus.SabreCSG
 				}
 				// BrushCache.ReclaimStolenVisualPolygons(current);
 
-				if (builtPolygons.Count == 0) continue;
+				if (builtPolygons.Count == 0)
+				{
+					current.DestroyBuiltMesh();
+					continue;
+				}
 				
 				// buildContext.SetVisualMapping(current, builtPolygons);
 				
