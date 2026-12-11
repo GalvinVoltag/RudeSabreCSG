@@ -104,8 +104,8 @@ namespace Sabresaurus.SabreCSG
 
 		public abstract void RecalculateBrushCache();
 		public abstract void RecachePolygons(bool markUnbuilt);
-		public abstract void RecalculateIntersections();
-		public abstract void RecalculateIntersections(List<Brush> brushes, bool isRootChange);
+		public abstract void RecalculateIntersections(bool skip = true);
+		public abstract void RecalculateIntersections(List<Brush> brushes, bool isRootChange, bool skip = true);
 
 		public abstract int AssignUniqueIDs(int startingIndex);
 

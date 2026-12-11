@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using UnityEditor;
 using UnityEngine;
 
 namespace Sabresaurus.SabreCSG
@@ -199,7 +200,8 @@ namespace Sabresaurus.SabreCSG
             this.userExcludeFromFinal = userExcludeFromFinal;
 
             // calculate the cached plane.
-            CalculatePlane();
+            if (vertices.Length > 2)
+                CalculatePlane();
         }
 
         /// <summary>
@@ -631,46 +633,46 @@ namespace Sabresaurus.SabreCSG
 
         public enum PolygonPlaneRelation { InFront, Behind, Spanning, Coplanar };
 
-        public static PolygonPlaneRelation TestPolygonAgainstPlane(Polygon polygon, UnityEngine.Plane testPlane)
+        public static bool Approximately(Vector3 A, Vector3 B, float error) 
+        { 
+            return Mathf.Abs(B.x - A.x) < error && 
+                 Mathf.Abs(B.y - A.y) < error && 
+                 Mathf.Abs(B.z - A.z) < error; 
+        }
+        
+        public static PolygonPlaneRelation TestPolygonAgainstPlane(Polygon polygon, UnityEngine.Plane testPlane, bool touchCountsAsSpan = false, float thickness = MathHelper.EPSILON_3)
         {
-            if (polygon.Plane.normal == testPlane.normal && polygon.Plane.distance == testPlane.distance)
+            if (Math.Abs(polygon.Plane.distance - testPlane.distance) < thickness && 
+                (Approximately(polygon.Plane.normal, testPlane.normal, thickness) ||
+                 Approximately(polygon.Plane.normal, testPlane.flipped.normal, thickness)))
             {
                 return PolygonPlaneRelation.Coplanar;
             }
 
             // Count the number of vertices in front and behind the clip plane
-            int verticesInFront = 0;
-            int verticesBehind = 0;
+            bool verticesInFront = false, verticesOn = false, verticesBehind = false;
 
-            for (int i = 0; i < polygon.Vertices.Length; i++)
+            foreach (var vertex in polygon.vertices)
             {
-                float distance = testPlane.GetDistanceToPoint(polygon.Vertices[i].Position);
-                if (distance < -MathHelper.EPSILON_3) // Is the point in front of the plane (with thickness)
-                {
-                    verticesInFront++;
-                }
-                else if (distance > MathHelper.EPSILON_3) // Is the point behind the plane (with thickness)
-                {
-                    verticesBehind++;
-                }
+                float distance = testPlane.GetDistanceToPoint(vertex.Position);
+                if (distance < -thickness) // Is the point behind of the plane (with thickness)
+                    verticesBehind = true;
+                else if (distance > thickness) // Is the point in front the plane (with thickness)
+                    verticesInFront = true;
+                else
+                    verticesOn = true;
             }
-
-            if (verticesInFront > 0 && verticesBehind > 0) // If some are in front and some are behind, then the poly spans
-            {
+            
+            if (touchCountsAsSpan && verticesOn && (verticesInFront || verticesBehind))
                 return PolygonPlaneRelation.Spanning;
-            }
-            else if (verticesInFront > 0) // Only in front, so entire polygon is in front
-            {
+            if (verticesInFront && verticesBehind)
+                return PolygonPlaneRelation.Spanning;
+            if (verticesInFront) // Only in front, so entire polygon is in front
                 return PolygonPlaneRelation.InFront;
-            }
-            else if (verticesBehind > 0)  // Only behind, so entire polygon is behind
-            {
+            if (verticesBehind)  // Only behind, so entire polygon is behind
                 return PolygonPlaneRelation.Behind;
-            }
-            else // No points in front or behind the plane, so assume coplanar
-            {
-                return PolygonPlaneRelation.Coplanar;
-            }
+            // No points in front or behind the plane, so assume coplanar
+            return PolygonPlaneRelation.Coplanar;
         }
 
         public static bool SplitPolygon(Polygon polygon, out Polygon frontPolygon, out Polygon backPolygon, out Vertex newVertex1, out Vertex newVertex2, UnityEngine.Plane clipPlane)
@@ -795,6 +797,47 @@ namespace Sabresaurus.SabreCSG
             return splitNecessary;
         }
 
+        static int CrossSection(Polygon polygon, Plane plane, Span<Vector3> points, float eps = MathHelper.EPSILON_3)
+        {
+            int n = 0;
+            for (int i = 0; i < polygon.vertices.Length; i++)
+            {
+                Vector3 a = polygon.vertices[i].Position, b = polygon.vertices[(i + 1) % polygon.vertices.Length].Position;
+                float sa = plane.GetDistanceToPoint(a), sb = plane.GetDistanceToPoint(b);
+                if (n < points.Length && Mathf.Abs(sa) <= eps) { points[n++] = a; continue; }
+                if (n < points.Length && ((sa > eps && sb < -eps) || (sa < -eps && sb > eps)))
+                    points[n++] = a + (b - a) * (sa / (sa - sb));
+            }
+            return n;
+        }
+
+
+        // p lies on B's plane.
+        static bool PointInConvex(Polygon polygon, Vector3 point, float eps = MathHelper.EPSILON_3)
+        {
+            Vector3 n = polygon.Plane.normal; 
+            for (int i = 0; i < polygon.vertices.Length; i++) 
+            { 
+                Vector3 a = polygon.vertices[i].Position, b = polygon.vertices[(i + 1) % polygon.vertices.Length].Position;
+                if (Vector3.Dot(Vector3.Cross(b - a, point - a), n) < -eps) return false;
+            }
+            return true;
+        }
+
+        // Asymmetric
+        static bool ProjectedPolygonPolygonIntersection(Polygon A, Polygon B, float thickness = MathHelper.EPSILON_3)
+        {
+            Span<Vector3> pts = stackalloc Vector3[4];
+            int n = CrossSection(A, B.Plane, pts, thickness);
+            for (int i = 0; i < n; i++)
+                if (PointInConvex(B, pts[i], thickness)) return true;
+            return false;
+        }
+
+        public static bool Hitting(Polygon A, Polygon B, float thickness = MathHelper.EPSILON_3) =>
+            ProjectedPolygonPolygonIntersection(A, B, thickness) ||
+            ProjectedPolygonPolygonIntersection(B, A, thickness);
+        
         public static bool PlanePolygonIntersection(Polygon polygon, out Vector3 position1, out Vector3 position2, UnityEngine.Plane testPlane)
         {
             position1 = Vector3.zero;
@@ -891,11 +934,11 @@ namespace Sabresaurus.SabreCSG
             float distance = plane.GetDistanceToPoint(point);
             if (distance < -MathHelper.EPSILON_3)
             {
-                return PointPlaneRelation.InFront;
+                return PointPlaneRelation.Behind;
             }
             else if (distance > MathHelper.EPSILON_3)
             {
-                return PointPlaneRelation.Behind;
+                return PointPlaneRelation.InFront;
             }
             else
             {

@@ -4,7 +4,9 @@ using UnityEngine;
 using UnityEditor;
 using System.Linq;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
+using Debug = UnityEngine.Debug;
 
 namespace Sabresaurus.SabreCSG
 {
@@ -2279,32 +2281,51 @@ namespace Sabresaurus.SabreCSG
             }
         }
 
+        private static Stopwatch _stopwatch;
+
+        public static Stopwatch stopwatch
+        {
+            get
+            {
+                if (_stopwatch == null) _stopwatch = new Stopwatch();
+                return _stopwatch;
+            }
+        }
+
         private void TranslateBrushes(Vector3 worldDelta)
         {
-            List<Transform> rootTransforms = TransformHelper.GetRootSelectionOnly(targetBrushTransforms);
-            Undo.RecordObjects(rootTransforms.ToArray(), "Move brush(es)");
+            stopwatch.Reset();
+            stopwatch.Start();
+                List<Transform> rootTransforms = TransformHelper.GetRootSelectionOnly(targetBrushTransforms);
+                Undo.RecordObjects(rootTransforms.ToArray(), "Move brush(es)");
 
-            bool didAnyPositionChange = false;
+                bool didAnyPositionChange = false;
 
-            for (int i = 0; i < rootTransforms.Count; i++)
-            {
-                if (worldDelta != Vector3.zero)
+                for (int i = 0; i < rootTransforms.Count; i++)
                 {
-                    targetBrushTransforms[i].position += worldDelta;
-                    didAnyPositionChange = true;
+                    if (worldDelta != Vector3.zero)
+                    {
+                        targetBrushTransforms[i].position += worldDelta;
+                        didAnyPositionChange = true;
+                    }
                 }
-            }
 
-            // the user translated brushes but the grid snapping caused no movement in the scene.
-            // we return here to prevent rebuilding a bunch of brushes.
-            if (!didAnyPositionChange) return;
+                // the user translated brushes but the grid snapping caused no movement in the scene.
+                // we return here to prevent rebuilding a bunch of brushes.
+                if (!didAnyPositionChange) return;
+            if (false) {
 
             for (int brushIndex = 0; brushIndex < targetBrushBases.Length; brushIndex++)
             {
-                EditorHelper.SetDirty(targetBrushBases[brushIndex]);
-                EditorHelper.SetDirty(targetBrushBases[brushIndex].transform);
                 targetBrushBases[brushIndex].Invalidate(true);
+                continue;
+                EditorHelper.SetDirty(targetBrushBases[brushIndex].transform);
+                EditorHelper.SetDirty(targetBrushBases[brushIndex]);
             }
+            }
+            
+            stopwatch.Stop();
+            Debug.Log("total elapsed milliseconds at translate frame: " + stopwatch.Elapsed.TotalMilliseconds);
         }
 
         private void RotateBrushes(Quaternion rotationDelta, Vector3 sourceWorldPosition)

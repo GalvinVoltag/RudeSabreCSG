@@ -36,7 +36,8 @@ namespace Sabresaurus.SabreCSG
 			{
 				if (modifiers[i] == null)
 				{
-					modifiers.RemoveAt(i);
+					if (modifiers.Count < i+1)
+						modifiers.RemoveAt(i);
 					continue;
 				}
 				polygons = modifiers[i].ApplyModifier(polygons);
@@ -328,6 +329,27 @@ namespace Sabresaurus.SabreCSG
             if (previousHierarchyName == "" && GeneratedHierarchyName == transform.name)
                 previousHierarchyName = transform.name;
         }
+		
+		/// <summary>
+		/// Get the CSG Model that the brush is under
+		/// </summary>
+		/// <returns>The CSG Model.</returns>
+		public CSGModelBase GetCSGModel()
+		{
+			CSGModelBase parentCSGModel = null;
+			CSGModelBase[] models = transform.GetComponentsInParent<CSGModelBase>(true);
+			if (models.Length > 0)
+			{
+				parentCSGModel = models[0];
+			}
+			return parentCSGModel;
+		}
+		
+		Vector3 oldPosition = Vector3.zero;
+		Vector3 oldScale = Vector3.zero;
+		Quaternion oldRotation = Quaternion.identity;
+		
+		bool isTransformChanged => (oldPosition != transform.localPosition ||  oldRotation != transform.localRotation || oldScale != transform.localScale);
 
 		protected virtual void Update()
 		{

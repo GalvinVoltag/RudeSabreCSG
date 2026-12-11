@@ -319,7 +319,7 @@ namespace Sabresaurus.SabreCSG
 			return false;
 		}
 
-		public void SetIntersection(List<Brush> intersectingVisualBrushes, List<Brush> intersectingCollisonBrushes)
+		public void SetIntersection(List<Brush> intersectingVisualBrushes)
 		{
 			// Visual
 			this.intersectingVisualBrushes = intersectingVisualBrushes;
@@ -328,27 +328,6 @@ namespace Sabresaurus.SabreCSG
 			for (int i = 0; i < intersectingVisualBrushes.Count; i++) 
 			{
 				intersectingVisualBrushCaches.Add(intersectingVisualBrushes[i].BrushCache);
-			}
-
-			// Collision
-			this.intersectingCollisionBrushes = intersectingCollisonBrushes;
-
-			if(intersectingCollisonBrushes.ContentsEquals(intersectingVisualBrushes))
-			{
-				// Both intersections are equal, so no need to build distinct collision geometry
-				collisionVisualEqual = true; 
-				// Copy the visual brush caches into collision
-				intersectingCollisionBrushCaches = new List<BrushCache>(intersectingVisualBrushCaches);
-			}
-			else
-			{
-				// The two intersection sets are not equal, must calculate collision geometry separately
-				collisionVisualEqual = false;
-				intersectingCollisionBrushCaches = new List<BrushCache>(intersectingCollisionBrushes.Count);
-				for (int i = 0; i < intersectingCollisionBrushes.Count; i++) 
-				{
-					intersectingCollisionBrushCaches.Add(intersectingCollisionBrushes[i].BrushCache);
-				}
 			}
 		}
 

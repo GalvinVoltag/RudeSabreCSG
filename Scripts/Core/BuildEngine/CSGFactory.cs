@@ -219,6 +219,7 @@ namespace Sabresaurus.SabreCSG
 					foreach (BrushCache brushCache2 in allBrushCaches[otherIndex].IntersectingVisualBrushCaches) 
 					{
 						// TODO: This is slower than it needs to be
+						if (brushCache2 == null) continue;
 						int otherIndex2 = brushCache2.index;
 						BrushCache currentCache2 = allBrushCaches[otherIndex2];
 						if (otherIndex2 == -1 || currentCache2.shouldBuildVisual || !brushes[otherIndex2].IsVisible)
@@ -268,7 +269,16 @@ namespace Sabresaurus.SabreCSG
 				
 				List<Polygon> builtPolygons = current.Build(out bool changed);
 
-				if (!changed) continue;
+				if (!changed)
+				{
+					if (current.builtMesh != null)
+					{
+						current.builtMesh.transform.localPosition = current.transform.localPosition;
+						current.builtMesh.transform.localRotation = current.transform.localRotation;
+						current.builtMesh.transform.localScale = current.transform.localScale;
+					}
+					continue;
+				}
 				
 				brushesBuilt++;
 				
@@ -282,19 +292,18 @@ namespace Sabresaurus.SabreCSG
 					showProgressBar = true;
 					onProgressChange(brushesBuilt / (float)brushesToBuild);
 				}
-				// BrushCache.ReclaimStolenVisualPolygons(current);
 
 				if (builtPolygons.Count == 0)
 				{
 					current.DestroyBuiltMesh();
 					continue;
 				}
-				
-				// buildContext.SetVisualMapping(current, builtPolygons);
-				
-
-				GameObject builtMesh = BuildBrushVisualMesh(current.name, builtPolygons);
+            
+				GameObject builtMesh = BuildBrushVisualMesh(current.name, builtPolygons, current.transform);
 				builtMesh.transform.SetParent(meshGroup, false);
+				builtMesh.transform.localPosition = current.transform.localPosition;
+				builtMesh.transform.localRotation = current.transform.localRotation;
+				builtMesh.transform.localScale = current.transform.localScale;
 				if (current.builtMesh != null)
 				{
 					UnityEngine.Object.DestroyImmediate(current.builtMesh.GetComponent<MeshFilter>().sharedMesh);
@@ -375,7 +384,7 @@ namespace Sabresaurus.SabreCSG
 		}
 
 		
-		internal static GameObject BuildBrushVisualMesh(string objectName, List<Polygon> polygons)
+		internal static GameObject BuildBrushVisualMesh(string objectName, List<Polygon> polygons, Transform transform)
 		{
 		    // 1. Bucket by material, first-seen order so output is stable
 		    List<Material> materials = new List<Material>();
@@ -410,14 +419,18 @@ namespace Sabresaurus.SabreCSG
 
 		    for (int i = 0; i < buckets.Count; i++)
 		    {
-		        Vector3[] p; Vector3[] n; Vector2[] u; Color32[] c; int[] t;
-		        MeshGroupManager.TriangulatePolygons(individualVertices, buckets[i], out t, out p, out n, out u, out c);
+			    Vector3[] p; Vector3[] n; Vector2[] u; Color32[] c; int[] t;
+			    MeshGroupManager.TriangulatePolygons(individualVertices, buckets[i], out t, out p, out n, out u, out c);
 
-		        int vertexOffset = positions.Count;
-		        positions.AddRange(p); normals.AddRange(n); uvs.AddRange(u); colors.AddRange(c);
+			    int vertexOffset = positions.Count;
+			    foreach (var v in p)
+					positions.Add(transform.InverseTransformPoint(v));
+			    foreach (var nor in n)
+					normals.Add(transform.InverseTransformDirection(nor)); 
+			    uvs.AddRange(u); colors.AddRange(c);
 
-		        for (int j = 0; j < t.Length; j++) t[j] += vertexOffset;
-		        submeshes.Add(t);
+			    for (int j = 0; j < t.Length; j++) t[j] += vertexOffset;
+			    submeshes.Add(t);
 		    }
 
 		    Mesh mesh = new Mesh();
@@ -427,12 +440,6 @@ namespace Sabresaurus.SabreCSG
 		    mesh.SetNormals(normals);
 		    mesh.SetUVs(0, uvs);
 		    mesh.SetColors(colors);
-
-		    if (meshGroupHolder.position != Vector3.zero || meshGroupHolder.rotation != Quaternion.identity
-		        || meshGroupHolder.lossyScale != Vector3.one)
-		    {
-		        mesh.LocalizeToTransform(meshGroupHolder);   // before triangles, as FinalizeVisualMesh does
-		    }
 
 		    mesh.subMeshCount = submeshes.Count;
 		    for (int i = 0; i < submeshes.Count; i++) mesh.SetTriangles(submeshes[i], i, false);

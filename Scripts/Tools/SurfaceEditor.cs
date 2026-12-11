@@ -194,6 +194,8 @@ namespace Sabresaurus.SabreCSG
             {
                 Ray ray = HandleUtility.GUIPointToWorldRay(Event.current.mousePosition);
 
+                if (csgModel == null)
+                    return;
                 // Get all the polygons the ray hits
                 List<Polygon> raycastHits = csgModel.RaycastBuiltPolygonsAll(ray).Select(hit => csgModel.GetSourcePolygon(hit.Polygon.UniqueIndex)).Where(item => item != null).ToList();
                 Polygon sourcePolygon = null;
@@ -1245,6 +1247,11 @@ namespace Sabresaurus.SabreCSG
 
             // Inform the brush cache that the polygons have changed, but that a rebuild isn't necessary
             brush.RecachePolygons(false);
+            foreach (var cache in brush.caches)
+            {
+                cache.shouldBuildVisual = true;
+                cache.SetUnbuilt();
+            }
             EditorHelper.SetDirty(brush as PrimitiveBrush);
         }
 

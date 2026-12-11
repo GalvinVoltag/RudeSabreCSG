@@ -233,7 +233,7 @@ namespace Sabresaurus.SabreCSG
                 //child.IsNoCSG = this.IsNoCSG;
                 //child.IsVisible = this.IsVisible;
                 //child.HasCollision = this.HasCollision;
-                child.Invalidate(polygonsChanged);
+                // child.Invalidate(polygonsChanged);
                 csgBounds.Encapsulate(child.GetBoundsLocalTo(transform));
             }
             // apply the generated csg bounds.
