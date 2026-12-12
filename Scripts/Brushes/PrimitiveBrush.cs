@@ -250,7 +250,7 @@ namespace Sabresaurus.SabreCSG
 				    for (int i=0; i < generatedPolygons.Count && i < 999; i++)
 				    {
 					    Polygon polygon = generatedPolygons[i];
-					    
+                        
 					    for (int j=0; j < intersectingCache.Polygons.Length; j++)
 					    {
 						    Polygon intersectingPolygon = intersectingCache.Polygons[j];

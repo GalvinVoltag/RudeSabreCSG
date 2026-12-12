@@ -797,46 +797,45 @@ namespace Sabresaurus.SabreCSG
             return splitNecessary;
         }
 
-        static int CrossSection(Polygon polygon, Plane plane, Span<Vector3> points, float eps = MathHelper.EPSILON_3)
+        // Interval of the polygon's boundary where it meets 'plane', measured along dir.
+        static bool Interval(Polygon poly, Plane plane, Vector3 dir, float eps, out float min, out float max)
         {
-            int n = 0;
-            for (int i = 0; i < polygon.vertices.Length; i++)
+            min = float.MaxValue; max = float.MinValue;
+            bool any = false;
+            int count = poly.vertices.Length;
+            for (int i = 0; i < count; i++)
             {
-                Vector3 a = polygon.vertices[i].Position, b = polygon.vertices[(i + 1) % polygon.vertices.Length].Position;
+                Vector3 a = poly.vertices[i].Position;
+                Vector3 b = poly.vertices[(i + 1) % count].Position;
                 float sa = plane.GetDistanceToPoint(a), sb = plane.GetDistanceToPoint(b);
-                if (n < points.Length && Mathf.Abs(sa) <= eps) { points[n++] = a; continue; }
-                if (n < points.Length && ((sa > eps && sb < -eps) || (sa < -eps && sb > eps)))
-                    points[n++] = a + (b - a) * (sa / (sa - sb));
+
+                Vector3 p;
+                if (Mathf.Abs(sa) <= eps) p = a;
+                else if ((sa > eps && sb < -eps) || (sa < -eps && sb > eps))
+                    p = a + (b - a) * (sa / (sa - sb));
+                else continue;
+
+                float t = Vector3.Dot(dir, p);
+                if (t < min) min = t;
+                if (t > max) max = t;
+                any = true;
             }
-            return n;
+            return any;
         }
 
-
-        // p lies on B's plane.
-        static bool PointInConvex(Polygon polygon, Vector3 point, float eps = MathHelper.EPSILON_3)
+// Assumes non-coplanar. Returns false if parallel (handle those outside).
+        public static bool Hitting(Polygon A, Polygon B, float thickness = MathHelper.EPSILON_3)
         {
-            Vector3 n = polygon.Plane.normal; 
-            for (int i = 0; i < polygon.vertices.Length; i++) 
-            { 
-                Vector3 a = polygon.vertices[i].Position, b = polygon.vertices[(i + 1) % polygon.vertices.Length].Position;
-                if (Vector3.Dot(Vector3.Cross(b - a, point - a), n) < -eps) return false;
-            }
-            return true;
-        }
+            Vector3 d = Vector3.Cross(A.Plane.normal, B.Plane.normal);
+            float len = d.magnitude;
+            if (len < 1e-4f) return false;       // (nearly) parallel: caller handles coplanar case
+            d /= len;
 
-        // Asymmetric
-        static bool ProjectedPolygonPolygonIntersection(Polygon A, Polygon B, float thickness = MathHelper.EPSILON_3)
-        {
-            Span<Vector3> pts = stackalloc Vector3[4];
-            int n = CrossSection(A, B.Plane, pts, thickness);
-            for (int i = 0; i < n; i++)
-                if (PointInConvex(B, pts[i], thickness)) return true;
-            return false;
-        }
+            if (!Interval(A, B.Plane, d, thickness, out float a0, out float a1)) return false;
+            if (!Interval(B, A.Plane, d, thickness, out float b0, out float b1)) return false;
 
-        public static bool Hitting(Polygon A, Polygon B, float thickness = MathHelper.EPSILON_3) =>
-            ProjectedPolygonPolygonIntersection(A, B, thickness) ||
-            ProjectedPolygonPolygonIntersection(B, A, thickness);
+            return a1 >= b0 - thickness && b1 >= a0 - thickness;
+        }
         
         public static bool PlanePolygonIntersection(Polygon polygon, out Vector3 position1, out Vector3 position2, UnityEngine.Plane testPlane)
         {
