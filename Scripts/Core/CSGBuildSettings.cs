@@ -28,9 +28,6 @@ namespace Sabresaurus.SabreCSG
     [System.Serializable]
     public class CSGBuildSettings
     {
-        // Whether to also do a collision pass
-        // public bool GenerateCollisionMeshes = true;
-
         // Also calculate tangents (needed for Unity's built in bump mapping)
         public bool GenerateTangents = true;
 
@@ -47,13 +44,8 @@ namespace Sabresaurus.SabreCSG
         [Tooltip("Note that when enabled this will have a non-trivial increase in build times")]
         public bool GenerateLightmapUVs = false;
 
-        // Split the generated visual mesh along a world space grid so large flat surfaces have
-        // enough vertices for per vertex lighting (e.g. ULTRAKILL's vertex lit shaders). Collision
-        // meshes are left untouched.
+        // subdivide final mesh cor vertex lighting. Todo: will have to turn into a modifier later
         public bool SubdivideVisualMesh = false;
-
-        // Size of the subdivision grid in world units. Larger faces get an extra vertex every
-        // SubdivisionCellSize units in each direction.
         [Range(1f, 32f)]
         public float SubdivisionCellSize = 4f;
 
@@ -114,10 +106,7 @@ namespace Sabresaurus.SabreCSG
 
         public ShadowCastingMode ShadowCastingMode = ShadowCastingMode.TwoSided;
         public ReflectionProbeUsage ReflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
-
-        // What default physics material to use on collision meshes
-        public PhysicMaterial DefaultPhysicsMaterial = null;
-
+        
         public Material DefaultVisualMaterial = null;
 
         [HideInInspector]
@@ -178,10 +167,7 @@ namespace Sabresaurus.SabreCSG
                 }
             }
 
-            if (settings1.DefaultPhysicsMaterial != settings2.DefaultPhysicsMaterial)
-            {
-                return true;
-            }
+            
             if (settings1.DefaultVisualMaterial != settings2.DefaultVisualMaterial)
             {
                 return true;

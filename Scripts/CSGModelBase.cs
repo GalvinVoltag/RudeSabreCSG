@@ -29,10 +29,7 @@ namespace Sabresaurus.SabreCSG
 
         [SerializeField, HideInInspector]
         protected MaterialMeshDictionary materialMeshDictionary = new MaterialMeshDictionary();
-
-        [SerializeField, HideInInspector]
-        protected List<Mesh> collisionMeshDictionary = new List<Mesh>();
-
+        
         // An additional hint to the builder to tell it rebuilding is required
         [SerializeField, HideInInspector]
         protected bool polygonsRemoved = false;
@@ -137,21 +134,6 @@ namespace Sabresaurus.SabreCSG
             }
         }
 
-        public PolygonEntry GetCollisionPolygonEntry(int index)
-        {
-            int entryCount = BuildContext.CollisionPolygonIndex.Length;
-
-            if (entryCount == 0 || index >= entryCount || index < 0)
-            {
-                // Return null if no polygons have been built or the index is out of range
-                return null;
-            }
-            else
-            {
-                return BuildContext.CollisionPolygonIndex[index];
-            }
-        }
-
         public bool LastBuildHadTangents
         {
             get
@@ -248,12 +230,10 @@ namespace Sabresaurus.SabreCSG
                 buildContext,
                 this.transform,
                 materialMeshDictionary,
-                collisionMeshDictionary,
                 polygonsRemoved,
                 forceRebuild,
                 OnBuildProgressChanged,
                 OnFinalizeVisualMesh,
-                OnFinalizeCollisionMesh,
                 buildInBackground);
 
             if (buildStatus == BuildStatus.Complete)
@@ -487,16 +467,6 @@ namespace Sabresaurus.SabreCSG
                 return matchedPolygons.ToArray();
             }
         }
-
-        //		public Polygon[] BuiltCollisionPolygonsByIndex(int uniquePolygonIndex)
-        //		{
-        //			if(buildContext == null || buildContext.collisionPolygons == null)
-        //			{
-        //				return new Polygon[0];
-        //			}
-        //
-        //			return buildContext.collisionPolygons.Where(poly => (poly.UniqueIndex == uniquePolygonIndex && !poly.ExcludeFromFinal)).ToArray();
-        //		}
 
         public List<PolygonRaycastHit> RaycastBrushesAll(Ray ray, bool testAllModels)
         {
@@ -762,10 +732,6 @@ namespace Sabresaurus.SabreCSG
         }
 
         public virtual void OnFinalizeVisualMesh(GameObject newGameObject, Mesh mesh)
-        {
-        }
-
-        public virtual void OnFinalizeCollisionMesh(GameObject newGameObject, Mesh mesh)
         {
         }
 

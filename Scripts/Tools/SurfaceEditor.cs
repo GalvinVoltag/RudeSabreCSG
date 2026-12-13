@@ -2688,15 +2688,7 @@ namespace Sabresaurus.SabreCSG
                 polygon.UserExcludeFromFinal = true;
             }
 
-            //			Polygon[] builtCollisionPolygons = csgModel.BuiltCollisionPolygonsByIndex(sourcePolygon.UniqueIndex);
-            //
-            //			foreach (Polygon polygon in builtCollisionPolygons)
-            //			{
-            //				polygon.UserExcludeFromFinal = true;
-            //			}
-
             RemoveAndUpdateMesh(csgModel.GetVisualPolygonEntry(sourcePolygon.UniqueIndex), sourcePolygon);
-            RemoveAndUpdateMesh(csgModel.GetCollisionPolygonEntry(sourcePolygon.UniqueIndex), sourcePolygon);
 
             // Mesh colliders need to be refreshed now that their collision meshes have changed
             csgModel.RefreshMeshGroup();
@@ -2721,7 +2713,6 @@ namespace Sabresaurus.SabreCSG
             {
                 AddAndUpdateMesh(csgModel.GetVisualPolygonEntry(sourcePolygon.UniqueIndex), sourcePolygon, true);
             }
-            AddAndUpdateMesh(csgModel.GetCollisionPolygonEntry(sourcePolygon.UniqueIndex), sourcePolygon, false);
 
             // Mesh colliders need to be refreshed now that their collision meshes have changed
             csgModel.RefreshMeshGroup();
@@ -2737,19 +2728,16 @@ namespace Sabresaurus.SabreCSG
                 int trianglesToAdd = entry.Triangles.Length;
                 Mesh newMesh;
 
-                if (isVisual)
+                if (!isVisual) 
+                    return;
+                
+                Material material = entry.Material;
+                if (material == null)
                 {
-                    Material material = entry.Material;
-                    if (material == null)
-                    {
-                        material = csgModel.GetDefaultMaterial();
-                    }
-                    newMesh = csgModel.GetMeshForMaterial(material, verticesToAdd);
+                    material = csgModel.GetDefaultMaterial();
                 }
-                else
-                {
-                    newMesh = csgModel.GetMeshForCollision(verticesToAdd);
-                }
+                newMesh = csgModel.GetMeshForMaterial(material, verticesToAdd);
+                
 
                 // Unfortunately in Unity 5.1 accessing .triangles on an empty mesh throws an error
                 int[] destTriangles = newMesh.GetTrianglesSafe();

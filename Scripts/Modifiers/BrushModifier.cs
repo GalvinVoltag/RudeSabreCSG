@@ -8,45 +8,18 @@ using Object = System.Object;
 namespace SabreCSG.Modifiers
 {
     
-    
-    [ExecuteInEditMode]
-    public class BrushModifier : MonoBehaviour
+    [Serializable]
+    public abstract class BrushModifier
     {
-        private void OnEnable()
+        public BrushModifier()
         {
-            var brush = gameObject.GetComponent<BrushBase>();
-            var model = gameObject.GetComponent<CSGModelBase>();
             
-            if (brush == null &&
-                model == null)
-                Destroy(this);
-            
-            if (brush)
-            {
-                brush.AddModifier(this);
-                foreach (var cache in brush.caches)
-                {
-                    cache.shouldBuildVisual = true;
-                    cache.SetUnbuilt();
-                }
-            }
         }
 
-        private void OnDisable()
-        {
-            var brush = gameObject.GetComponent<BrushBase>();
-            var model = gameObject.GetComponent<CSGModelBase>();
-            
-            if (brush)
-            {
-                brush.RemoveModifier(this);
-                foreach (var cache in brush.caches)
-                {
-                    cache.shouldBuildVisual = true;
-                    cache.SetUnbuilt();
-                }
-            }
-        }
+        public abstract float GUIHeight { get; }
+        public abstract bool changed { get; }
+        public abstract void DrawModifierGUI(Rect rect);
+        
 
         public virtual List<Polygon> ApplyModifier(List<Polygon> polygons)
         {

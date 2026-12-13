@@ -9,6 +9,7 @@ using UnityEngine.SceneManagement;
 using UnityEditor;
 using System.Linq;
 using System.Reflection;
+using SabreCSG.Modifiers;
 using UnityEditor.Callbacks;
 namespace Sabresaurus.SabreCSG
 {
@@ -144,6 +145,38 @@ namespace Sabresaurus.SabreCSG
             {
                 autoRebuild = value;
             }
+        }
+        
+        [SerializeReference]
+        private List<BrushModifier> _modifiers;
+
+        public List<BrushModifier> modifiers
+        {
+            get
+            {
+                _modifiers ??= new List<BrushModifier>();
+                return _modifiers;
+            }
+        }
+        
+        public void AddModifier(BrushModifier modifier)
+        {
+            Undo.RegisterCompleteObjectUndo(this, "Added Modifier " + modifier.GetType().Name);
+            modifiers.Add(modifier);
+            EditorUtility.SetDirty(this);
+        }
+		
+        public void RemoveModifier(BrushModifier modifier)
+        {
+            Undo.RegisterCompleteObjectUndo(this, "Removed Modifier " + modifier.GetType().Name);
+            modifiers.Remove(modifier);
+            EditorUtility.SetDirty(this);
+        }
+
+        private void Reset()
+        {
+            _modifiers = new List<BrushModifier>();
+            EditorUtility.SetDirty(this);
         }
 
         protected override void Start()
@@ -2013,14 +2046,6 @@ namespace Sabresaurus.SabreCSG
             ApplyModelAttributes(newGameObject, true);
         }
 
-        public override void OnFinalizeCollisionMesh(GameObject newGameObject, Mesh mesh)
-        {
-            base.OnFinalizeCollisionMesh(newGameObject, mesh);
-
-            // Apply the model layer, tag and appropriate static flags
-            ApplyModelAttributes(newGameObject, false);
-        }
-
         public Mesh GetMeshForMaterial(Material sourceMaterial, int fitVertices = 0)
         {
             if (materialMeshDictionary.Contains(sourceMaterial))
@@ -2049,24 +2074,6 @@ namespace Sabresaurus.SabreCSG
 
             // Apply the model layer, tag and appropriate static flags
             ApplyModelAttributes(newGameObject, false);
-
-            return mesh;
-        }
-
-        public Mesh GetMeshForCollision(int fitVertices = 0)
-        {
-            Mesh lastMesh = collisionMeshDictionary[collisionMeshDictionary.Count - 1];
-            if (lastMesh.vertices.Length + fitVertices < MESH_VERTEX_LIMIT)
-            {
-                return lastMesh;
-            }
-
-            Mesh mesh = new Mesh();
-            collisionMeshDictionary.Add(mesh);
-            GameObject collisionMesh = CSGFactory.CreateCollisionMesh(this.transform, mesh);
-
-            // Apply the model layer, tag and appropriate static flags
-            ApplyModelAttributes(collisionMesh, false);
 
             return mesh;
         }

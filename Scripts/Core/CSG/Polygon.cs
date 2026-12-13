@@ -797,44 +797,36 @@ namespace Sabresaurus.SabreCSG
             return splitNecessary;
         }
 
-        // Interval of the polygon's boundary where it meets 'plane', measured along dir.
-        static bool Interval(Polygon poly, Plane plane, Vector3 dir, float eps, out float min, out float max)
+        static bool Interval(Polygon poly, Plane other, Vector3 d, out float min, out float max)
         {
             min = float.MaxValue; max = float.MinValue;
-            bool any = false;
-            int count = poly.vertices.Length;
-            for (int i = 0; i < count; i++)
+            var v = poly.Vertices;
+            int n = v.Length;
+            float prevDist = other.GetDistanceToPoint(v[n - 1].Position);
+            Vector3 prev = v[n - 1].Position;
+            for (int i = 0; i < n; i++)
             {
-                Vector3 a = poly.vertices[i].Position;
-                Vector3 b = poly.vertices[(i + 1) % count].Position;
-                float sa = plane.GetDistanceToPoint(a), sb = plane.GetDistanceToPoint(b);
-
-                Vector3 p;
-                if (Mathf.Abs(sa) <= eps) p = a;
-                else if ((sa > eps && sb < -eps) || (sa < -eps && sb > eps))
-                    p = a + (b - a) * (sa / (sa - sb));
-                else continue;
-
-                float t = Vector3.Dot(dir, p);
-                if (t < min) min = t;
-                if (t > max) max = t;
-                any = true;
+                Vector3 cur = v[i].Position;
+                float dist = other.GetDistanceToPoint(cur);
+                if ((dist > 0) != (prevDist > 0))          // edge crosses the plane
+                {
+                    Vector3 p = Vector3.Lerp(prev, cur, prevDist / (prevDist - dist));
+                    float t = Vector3.Dot(p, d);
+                    min = Mathf.Min(min, t); max = Mathf.Max(max, t);
+                }
+                prev = cur; prevDist = dist;
             }
-            return any;
+            return min <= max;                              // false = polygon doesn't span the plane
         }
 
-// Assumes non-coplanar. Returns false if parallel (handle those outside).
-        public static bool Hitting(Polygon A, Polygon B, float thickness = MathHelper.EPSILON_3)
+        public static bool Hitting(Polygon a, Polygon b, float eps)
         {
-            Vector3 d = Vector3.Cross(A.Plane.normal, B.Plane.normal);
-            float len = d.magnitude;
-            if (len < 1e-4f) return false;       // (nearly) parallel: caller handles coplanar case
-            d /= len;
-
-            if (!Interval(A, B.Plane, d, thickness, out float a0, out float a1)) return false;
-            if (!Interval(B, A.Plane, d, thickness, out float b0, out float b1)) return false;
-
-            return a1 >= b0 - thickness && b1 >= a0 - thickness;
+            Vector3 d = Vector3.Cross(a.Plane.normal, b.Plane.normal);
+            if (d.sqrMagnitude < 1e-10f) return false;      // parallel/coplanar, handle separately
+            d.Normalize();
+            if (!Interval(a, b.Plane, d, out float a0, out float a1)) return false;
+            if (!Interval(b, a.Plane, d, out float b0, out float b1)) return false;
+            return a1 > b0 + eps && b1 > a0 + eps;
         }
         
         public static bool PlanePolygonIntersection(Polygon polygon, out Vector3 position1, out Vector3 position2, UnityEngine.Plane testPlane)
@@ -962,7 +954,7 @@ namespace Sabresaurus.SabreCSG
             // None found that matched
             return false;
         }
-
+        
         internal static bool FindEdge(Polygon polygon, Edge candidateEdge, out Edge foundEdge)
         {
             // Check if any of the edges in the polygon match the candidate edge (including reversed order)

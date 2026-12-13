@@ -1,18 +1,56 @@
-﻿using System.Collections;
+﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using SabreCSG.Modifiers;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UI.Extensions;
+using Object = UnityEngine.Object;
 
 namespace Sabresaurus.SabreCSG
 {
 	[CanEditMultipleObjects]
 	public class BrushBaseInspector : Editor
 	{
-		protected virtual void OnEnable () 
-		{
-			// Setup the SerializedProperties.
-		}
+		protected virtual void OnEnable ()
+        {
+            if (BrushTarget == null)
+            {
+                modifierListReorderable = null;
+                return;
+            }
+
+
+            modifierListReorderable = new UnityEditorInternal.ReorderableList(BrushTarget.modifiers, typeof(BrushModifier), true, true, true, true);
+            modifierListReorderable.drawHeaderCallback = rect => EditorGUI.LabelField(rect, "modifiers");
+            modifierListReorderable.elementHeightCallback = i =>
+                EditorGUIUtility.singleLineHeight + BrushTarget.modifiers[i].GUIHeight + 8;
+            
+            modifierListReorderable.drawElementCallback = (Rect rect, int index, bool isActive, bool isFocused) =>
+            {
+                if (BrushTarget.modifiers[index] != null)
+                    BrushTarget.modifiers[index].DrawModifierGUI(new Rect(rect.x, rect.y, rect.width, BrushTarget.modifiers[index].GUIHeight));
+            };
+
+            modifierListReorderable.onAddDropdownCallback = (buttonRect, _) =>
+            {
+                GenericMenu menu = new GenericMenu();
+                foreach (var type in TypeCache.GetTypesDerivedFrom<BrushModifier>())
+                {
+                    if (type.IsAbstract) continue;
+                    menu.AddItem(new GUIContent(type.Name), false, () =>
+                    {
+                        BrushTarget.AddModifier((BrushModifier)Activator.CreateInstance(type));
+                    });
+                    menu.DropDown(buttonRect);
+                    EditorUtility.SetDirty(BrushTarget);
+                }
+            };
+
+
+
+        }
 
 		protected BrushBase BrushTarget
 		{
@@ -43,6 +81,9 @@ namespace Sabresaurus.SabreCSG
 
         }
 
+        private UnityEditorInternal.ReorderableList modifierListReorderable;
+        private Vector2 scrollVector;
+        
         public sealed override void OnInspectorGUI()
 		{
             // group editing:
@@ -151,112 +192,20 @@ namespace Sabresaurus.SabreCSG
             // custom inspector:
             DoInspectorGUI();
 
-            // generic brush editing:
-            using (NamedVerticalScope scope = new NamedVerticalScope("Order"))
+            using (NamedVerticalScope scope = new NamedVerticalScope("Modifiers"))
             {
-                scope.WikiLink = "Tutorial-1#additive-and-subtractive-brushes";
-
-                List<BrushBase> orderedTargets = BrushTargets.ToList();
-                orderedTargets.RemoveAll(item => (item == null));
-                orderedTargets.Sort((x, y) => x.transform.GetSiblingIndex().CompareTo(y.transform.GetSiblingIndex()));
-
-                if (GUILayout.Button("Set As First"))
-                {
-                    for (int i = 0; i < orderedTargets.Count; i++)
-                    {
-                        // REVERSED
-                        BrushBase thisBrush = orderedTargets[orderedTargets.Count - 1 - i];
-
-                        Undo.SetTransformParent(thisBrush.transform, thisBrush.transform.parent, "Change Order");
-                        thisBrush.transform.SetAsFirstSibling();
-                    }
-
-                    // Force all the brushes to recalculate their intersections and get ready for rebuilding
-                    for (int i = 0; i < orderedTargets.Count; i++)
-                    {
-                        if (orderedTargets[i] is PrimitiveBrush)
-                        {
-                            ((PrimitiveBrush)orderedTargets[i]).RecalculateIntersections();
-                            ((PrimitiveBrush)orderedTargets[i]).BrushCache.SetUnbuilt();
-                        }
-                    }
+                // scrollVector = EditorGUILayout.BeginScrollView(scrollVector, GUILayout.MaxHeight(500));
+                modifierListReorderable.DoLayoutList();
+                if (BrushTarget.modifiers != null) {
+                    bool anyChanges = false;
+                    foreach (BrushModifier modifier in BrushTarget.modifiers)
+                        if (modifier.changed)
+                            anyChanges = true;
+                    if (anyChanges)
+                        foreach (BrushCache cache in BrushTarget.caches)
+                            cache.shouldBuildVisual = true;
                 }
-
-                if (GUILayout.Button("Send Earlier"))
-                {
-                    for (int i = 0; i < orderedTargets.Count; i++)
-                    {
-                        BrushBase thisBrush = orderedTargets[i];
-
-                        int siblingIndex = thisBrush.transform.GetSiblingIndex();
-                        if (siblingIndex > 0)
-                        {
-                            Undo.SetTransformParent(thisBrush.transform, thisBrush.transform.parent, "Change Order");
-                            siblingIndex--;
-                            thisBrush.transform.SetSiblingIndex(siblingIndex);
-                        }
-                    }
-
-                    // Force all the brushes to recalculate their intersections and get ready for rebuilding
-                    for (int i = 0; i < orderedTargets.Count; i++)
-                    {
-                        if (orderedTargets[i] is PrimitiveBrush)
-                        {
-                            ((PrimitiveBrush)orderedTargets[i]).RecalculateIntersections();
-                            ((PrimitiveBrush)orderedTargets[i]).BrushCache.SetUnbuilt();
-                        }
-                    }
-                }
-
-                if (GUILayout.Button("Send Later"))
-                {
-                    for (int i = 0; i < orderedTargets.Count; i++)
-                    {
-                        // REVERSED
-                        BrushBase thisBrush = orderedTargets[orderedTargets.Count - 1 - i];
-
-                        int siblingIndex = thisBrush.transform.GetSiblingIndex();
-                        Undo.SetTransformParent(thisBrush.transform, thisBrush.transform.parent, "Change Order");
-                        siblingIndex++;
-                        thisBrush.transform.SetSiblingIndex(siblingIndex);
-                    }
-
-                    // Force all the brushes to recalculate their intersections and get ready for rebuilding
-                    for (int i = 0; i < orderedTargets.Count; i++)
-                    {
-                        if (orderedTargets[i] is PrimitiveBrush)
-                        {
-                            ((PrimitiveBrush)orderedTargets[i]).RecalculateIntersections();
-                            ((PrimitiveBrush)orderedTargets[i]).BrushCache.SetUnbuilt();
-                        }
-                    }
-                }
-
-                if (GUILayout.Button("Set As Last"))
-                {
-                    for (int i = 0; i < orderedTargets.Count; i++)
-                    {
-                        BrushBase thisBrush = orderedTargets[i];
-
-                        Undo.SetTransformParent(thisBrush.transform, thisBrush.transform.parent, "Change Order");
-                        thisBrush.transform.SetAsLastSibling();
-                    }
-
-                    // Force all the brushes to recalculate their intersections and get ready for rebuilding
-                    for (int i = 0; i < orderedTargets.Count; i++)
-                    {
-                        if (orderedTargets[i] is PrimitiveBrush)
-                        {
-                            ((PrimitiveBrush)orderedTargets[i]).RecalculateIntersections();
-                            ((PrimitiveBrush)orderedTargets[i]).BrushCache.SetUnbuilt();
-                        }
-                    }
-                }
-
-                if (serializedObject.targetObject != null)
-                {
-                    serializedObject.ApplyModifiedProperties();
-                }
+                // EditorGUILayout.EndScrollView();
             }
         }
 	}

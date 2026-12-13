@@ -14,7 +14,6 @@ namespace Sabresaurus.SabreCSG
     internal static class MeshGroupManager
     {
         internal static Action<GameObject, Mesh> OnFinalizeVisualMesh = null;
-        internal static Action<GameObject, Mesh> OnFinalizeCollisionMesh = null;
 
         private const int MESH_VERTEX_LIMIT = 65500;
 
@@ -22,7 +21,6 @@ namespace Sabresaurus.SabreCSG
         {
             // Destroy all the old meshes to prevent them leaking
             MeshFilter[] filters = meshGroupHolder.GetComponentsInChildren<MeshFilter>();
-            MeshCollider[] colliders = meshGroupHolder.GetComponentsInChildren<MeshCollider>();
 
             for (int i = 0; i < filters.Length; i++)
             {
@@ -39,25 +37,6 @@ namespace Sabresaurus.SabreCSG
 #endif
                     {
                         GameObject.DestroyImmediate(filters[i].sharedMesh);
-                    }
-                }
-            }
-
-            for (int i = 0; i < colliders.Length; i++)
-            {
-#if UNITY_EDITOR
-                if (colliders[i].sharedMesh != null && !UnityEditor.AssetDatabase.Contains(colliders[i].sharedMesh))
-#endif
-                {
-#if UNITY_EDITOR && UNITY_2018_3_OR_NEWER
-                    if (UnityEditor.PrefabUtility.IsPartOfPrefabInstance(colliders[i].sharedMesh))
-                    {
-                        GameObject.DestroyImmediate(UnityEditor.PrefabUtility.GetCorrespondingObjectFromOriginalSource(colliders[i].sharedMesh));
-                    }
-                    else
-#endif
-                    {
-                        GameObject.DestroyImmediate(colliders[i].sharedMesh);
                     }
                 }
             }
@@ -301,128 +280,6 @@ namespace Sabresaurus.SabreCSG
 #endif
 
             materialMeshDictionary.Add(material, mesh, newGameObject);
-        }
-
-        internal static void BuildCollision(Transform meshGroupHolder,
-            PolygonEntry[] polygonIndex,
-            CSGBuildSettings buildSettings,
-            List<Mesh> collisionMeshDictionary)
-        {
-            collisionMeshDictionary.Clear();
-
-            if (polygonIndex.Length > 0)
-            {
-                Mesh mesh = new Mesh();
-                List<Vector3> positionsList = new List<Vector3>();
-                List<Vector3> normalsList = new List<Vector3>();
-                List<Vector2> uvList = new List<Vector2>();
-                List<int> trianglesList = new List<int>();
-
-                for (int i = 0; i < polygonIndex.Length; i++)
-                {
-                    if (polygonIndex[i] != null)
-                    {
-                        int positionOffset = positionsList.Count;
-                        int triangleOffset = trianglesList.Count;
-
-                        PolygonEntry polygonEntry = polygonIndex[i];
-
-                        if (PolygonEntry.IsValid(polygonEntry)
-                            && polygonEntry.Positions.Length > 0
-                            && !polygonEntry.ExcludeFromBuild) // Skip polygons that weren't built
-                        {
-                            if (polygonEntry.Positions.Length + positionOffset > MESH_VERTEX_LIMIT)
-                            {
-                                FinalizeCollisionMesh(meshGroupHolder, mesh, buildSettings, positionsList, normalsList, uvList, trianglesList, collisionMeshDictionary);
-                                mesh = new Mesh();
-                                positionsList.Clear();
-                                normalsList.Clear();
-                                uvList.Clear();
-                                trianglesList.Clear();
-                                positionOffset = 0;
-                            }
-                            positionsList.AddRange(polygonEntry.Positions);
-                            normalsList.AddRange(polygonEntry.Normals);
-                            uvList.AddRange(polygonEntry.UV);
-
-                            for (int j = 0; j < polygonEntry.Triangles.Length; j++)
-                            {
-                                trianglesList.Add(polygonEntry.Triangles[j] + positionOffset);
-                            }
-
-                            polygonEntry.BuiltMesh = mesh;
-                            polygonEntry.BuiltVertexOffset = positionOffset;
-                            polygonEntry.BuiltTriangleOffset = triangleOffset;
-                        }
-                    }
-                }
-                FinalizeCollisionMesh(meshGroupHolder, mesh, buildSettings, positionsList, normalsList, uvList, trianglesList, collisionMeshDictionary);
-            }
-        }
-
-        internal static void FinalizeCollisionMesh(Transform meshGroupHolder,
-            Mesh mesh,
-            CSGBuildSettings buildSettings,
-            List<Vector3> positionsList,
-            List<Vector3> normalsList,
-            List<Vector2> uvList,
-            List<int> trianglesList,
-            List<Mesh> collisionMeshDictionary)
-        {
-            Vector3[] positionsArray = new Vector3[positionsList.Count];
-            Vector3[] normalsArray = new Vector3[normalsList.Count];
-            Vector2[] uvArray = new Vector2[uvList.Count];
-            int[] trianglesArray = new int[trianglesList.Count];
-
-            positionsList.CopyTo(positionsArray);
-            normalsList.CopyTo(normalsArray);
-            uvList.CopyTo(uvArray);
-            trianglesList.CopyTo(trianglesArray);
-
-            mesh.vertices = positionsArray;
-            mesh.normals = normalsArray;
-            mesh.uv = uvArray;
-
-            if (meshGroupHolder.position != Vector3.zero
-                || meshGroupHolder.rotation != Quaternion.identity
-                || meshGroupHolder.lossyScale != Vector3.one)
-            {
-                mesh.LocalizeToTransform(meshGroupHolder);
-            }
-
-            mesh.triangles = trianglesArray;
-
-            GameObject newGameObject = new GameObject("CollisionMesh");
-
-            // Allow any editor dependent code to fire, e.g. assigning physics materials
-            if (OnFinalizeCollisionMesh != null)
-            {
-                OnFinalizeCollisionMesh(newGameObject, mesh);
-            }
-
-            MeshCollider meshCollider = newGameObject.AddComponent<MeshCollider>();
-            meshCollider.sharedMesh = mesh;
-            // Assign the physics material from build settings
-            meshCollider.sharedMaterial = buildSettings.DefaultPhysicsMaterial;
-            // Reparent
-            newGameObject.transform.SetParent(meshGroupHolder, false);//.parent = meshGroupHolder;
-
-#if UNITY_EDITOR
-            if (buildSettings.SaveMeshesAsAssets)
-            {
-                // Make sure the folder exists to save into
-                string path = SceneManager.GetActiveScene().path;
-                path = Path.Combine(Path.GetDirectoryName(path), Path.GetFileNameWithoutExtension(path));
-                if (!Directory.Exists(path))
-                {
-                    UnityEditor.AssetDatabase.CreateFolder(Path.GetDirectoryName(path), Path.GetFileName(path));
-                }
-                // Save to a file rather than leaving it as a scene asset
-                UnityEditor.AssetDatabase.CreateAsset(mesh, Path.Combine(path, "CollisionMesh" + collisionMeshDictionary.Count + ".asset"));
-            }
-#endif
-
-            collisionMeshDictionary.Add(mesh);
         }
 
         internal static void TriangulateNewPolygons(bool individualVertices, Dictionary<int, List<Polygon>> groupedPolygons, PolygonEntry[] polygonIndex)

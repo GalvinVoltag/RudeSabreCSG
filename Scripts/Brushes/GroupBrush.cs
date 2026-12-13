@@ -77,7 +77,7 @@ namespace Sabresaurus.SabreCSG
         /// Gets the beautiful name of the brush used in auto-generation of the hierarchy name.
         /// </summary>
         /// <value>The beautiful name of the brush.</value>
-        public override string BeautifulBrushName
+        public override string prettyName
         {
             get
             {

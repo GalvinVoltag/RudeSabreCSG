@@ -20,12 +20,10 @@ namespace Sabresaurus.SabreCSG
 		public static CSGBuildContext.BuildContext buildContext;
 		static Transform rootTransform;
 		static MaterialMeshDictionary materialMeshDictionary;
-		static List<Mesh> collisionMeshDictionary;
 		static bool polygonsRemoved;
 		static bool forceRebuild;
 		static Action<float> onProgressChange;
 		static Action<GameObject, Mesh> onFinalizeVisualMesh;
-		static Action<GameObject, Mesh> onFinalizeCollisionMesh;
 
 		static DateTime buildStartTime = DateTime.Now;
 		static DateTime time1 = DateTime.Now;
@@ -74,12 +72,10 @@ namespace Sabresaurus.SabreCSG
 			CSGBuildContext.BuildContext buildContext, 
 			Transform rootTransform,
 			MaterialMeshDictionary materialMeshDictionary,
-			List<Mesh> collisionMeshDictionary,
 			bool polygonsRemoved,
 			bool forceRebuild,
 			Action<float> onProgressChange,
 			Action<GameObject, Mesh> onFinalizeVisualMesh,
-			Action<GameObject, Mesh> onFinalizeCollisionMesh,
 			bool multithreaded)
 		{
 			CSGFactory.brushes = brushes;
@@ -87,12 +83,10 @@ namespace Sabresaurus.SabreCSG
 			CSGFactory.buildContext = buildContext;
 			CSGFactory.rootTransform = rootTransform; 
 			CSGFactory.materialMeshDictionary = materialMeshDictionary;
-			CSGFactory.collisionMeshDictionary = collisionMeshDictionary;
 			CSGFactory.polygonsRemoved = polygonsRemoved;
 			CSGFactory.forceRebuild = forceRebuild;
 			CSGFactory.onProgressChange = onProgressChange;
 			CSGFactory.onFinalizeVisualMesh = onFinalizeVisualMesh;
-			CSGFactory.onFinalizeCollisionMesh = onFinalizeCollisionMesh;
 
 //			DebugExclude.hackyHolder = DebugExclude.GetMetaDataHolder();
 //			BrushChunk.ResetNextID();
@@ -125,7 +119,6 @@ namespace Sabresaurus.SabreCSG
 		internal static void CoreBuild(object state)
 		{
 			MeshGroupManager.OnFinalizeVisualMesh = onFinalizeVisualMesh;
-			MeshGroupManager.OnFinalizeCollisionMesh = onFinalizeCollisionMesh;
 
 			if(forceRebuild)
 			{				
@@ -150,10 +143,8 @@ namespace Sabresaurus.SabreCSG
 			}
 
 			PolygonEntry[] oldVisualPolygonIndex = buildContext.VisualPolygonIndex;
-			PolygonEntry[] oldCollisionPolygonIndex = buildContext.CollisionPolygonIndex;
 
 			PolygonEntry[] newVisualPolygonIndex = new PolygonEntry[totalPolygons];
-			PolygonEntry[] newCollisionPolygonIndex = new PolygonEntry[totalPolygons];
 			
 			// bake indexes
 			// var indexOf = new Dictionary<BrushCache,int>(allBrushCaches.Length);
@@ -171,14 +162,10 @@ namespace Sabresaurus.SabreCSG
 				polygonUniqueID += allBrushCaches[i].AssignUniqueIDs(polygonUniqueID, 
 					brushes[i].IsVisible,
 					oldVisualPolygonIndex, 
-					newVisualPolygonIndex, 
-					brushes[i].HasCollision,
-					oldCollisionPolygonIndex, 
-					newCollisionPolygonIndex);
+					newVisualPolygonIndex);
 			}
 
 			buildContext.VisualPolygonIndex = newVisualPolygonIndex;
-			buildContext.CollisionPolygonIndex = newCollisionPolygonIndex;
 
 			// Create a list of builders that need to be built
 			// Dictionary<BrushCache, bool> shouldBuildVisible = new Dictionary<BrushCache, bool>();
@@ -236,7 +223,7 @@ namespace Sabresaurus.SabreCSG
 			{
 				if(allBrushCaches[brushIndex].shouldBuildVisual)
 				{
-					allBrushCaches[brushIndex].ResetForBuild(newVisualPolygonIndex, newCollisionPolygonIndex);
+					allBrushCaches[brushIndex].ResetForBuild(newVisualPolygonIndex);
 				}
 			}
 			bool showProgressBar = false;
@@ -536,25 +523,7 @@ namespace Sabresaurus.SabreCSG
 
                 return materialMesh;
             }
-
-            public static GameObject CreateCollisionMesh(Transform rootTransform, Mesh mesh)
-            {
-                // meshGroup = rootTransform.Find("MeshGroup");
-                // // Create a grouping object which will act as a parent for all the per material meshes
-                // if (meshGroup == null)
-                // {
-                //     meshGroup = new GameObject("MeshGroup").transform;
-                //     meshGroup.parent = rootTransform;
-                // }
-                //
-                GameObject colliderMesh = new GameObject("CollisionMesh", typeof(MeshCollider));
-                colliderMesh.transform.SetParent(meshGroup, false);
-                //
-                // // Set the mesh to be rendered
-                // colliderMesh.GetComponent<MeshCollider>().sharedMesh = mesh;
-                
-                return colliderMesh;
-            }
+	    
     }
     }
 #endif

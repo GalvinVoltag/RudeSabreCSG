@@ -104,8 +104,8 @@ namespace Sabresaurus.SabreCSG
 
 		public abstract void RecalculateBrushCache();
 		public abstract void RecachePolygons(bool markUnbuilt);
-		public abstract void RecalculateIntersections(bool skip = true);
-		public abstract void RecalculateIntersections(List<Brush> brushes, bool isRootChange, bool skip = true);
+		public abstract void RecalculateIntersections();
+		public abstract void RecalculateIntersections(List<Brush> brushes, bool isRootChange);
 
 		public abstract int AssignUniqueIDs(int startingIndex);
 
@@ -115,7 +115,7 @@ namespace Sabresaurus.SabreCSG
 
 		public abstract void PrepareToBuild(List<Brush> brushes, bool forceRebuild);
 
-		protected static List<Brush> CalculateIntersectingBrushes(Brush sourceBrush, List<Brush> brushes, bool isCollisionPass)
+		protected static List<Brush> CalculateIntersectingBrushes(Brush sourceBrush, List<Brush> brushes)
 		{	
 			// If the brush is not CSG it can't intersect any brushes!
 			if(sourceBrush.IsNoCSG || sourceBrush.Mode == CSGMode.Volume)
@@ -123,20 +123,11 @@ namespace Sabresaurus.SabreCSG
 				return new List<Brush>();
 			}
             // Return empty lists if the pass is not relevant
-            if (isCollisionPass)
+			if(!sourceBrush.isVisible)
 			{
-				if(!sourceBrush.hasCollision)
-				{
-					return new List<Brush>();
-				}
+				return new List<Brush>();
 			}
-			else
-			{
-				if(!sourceBrush.isVisible)
-				{
-					return new List<Brush>();
-				}
-			}
+			
 
 			BrushCache sourceCache = sourceBrush.BrushCache;
 
@@ -170,14 +161,6 @@ namespace Sabresaurus.SabreCSG
 					if(brushes[i].isNoCSG || brushes[i].mode == CSGMode.Volume)
 					{
 						// NoCSG and volume brushes skip the CSG calcs
-						continue;
-					}
-					else if(isCollisionPass && !brushes[i].HasCollision)
-					{
-						continue;
-					}
-					else if(!isCollisionPass && !brushes[i].IsVisible)
-					{
 						continue;
 					}
 
@@ -215,16 +198,6 @@ namespace Sabresaurus.SabreCSG
 					if(brushes[i].isNoCSG || brushes[i].mode == CSGMode.Volume)
 					{
 						// NoCSG and volume brushes skip the CSG calcs
-						continue;
-					}
-					else if(isCollisionPass && !brushes[i].HasCollision)
-					{
-						// Collision pass and this brush has no collision so skip
-						continue;
-					}
-					else if(!isCollisionPass && !brushes[i].IsVisible)
-					{
-						// Visual pass and this brush isn't visible so skip
 						continue;
 					}
 

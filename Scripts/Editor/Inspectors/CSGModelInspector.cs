@@ -3,6 +3,7 @@ using System.Collections;
 using UnityEditor;
 using System.Collections.Generic;
 using System;
+using SabreCSG.Modifiers;
 
 namespace Sabresaurus.SabreCSG
 {
@@ -11,7 +12,6 @@ namespace Sabresaurus.SabreCSG
     {
         // Build settings for the next build
 
-        // private SerializedProperty generateCollisionMeshesProperty;
         private SerializedProperty generateTangentsProperty;
         private SerializedProperty meshSplitModeProperty;
         private SerializedProperty saveMeshesAsAssetsProperty;
@@ -42,8 +42,42 @@ namespace Sabresaurus.SabreCSG
 
         public void OnEnable()
         {
+            CSGModel csgModel = (CSGModel)target;
+            
+            if (csgModel == null)
+            {
+                modifierListReorderable = null;
+                return;
+            }
+
+
+            modifierListReorderable = new UnityEditorInternal.ReorderableList(csgModel.modifiers, typeof(BrushModifier), true, true, true, true);
+            modifierListReorderable.drawHeaderCallback = rect => EditorGUI.LabelField(rect, "modifiers");
+            modifierListReorderable.elementHeightCallback = i =>
+                EditorGUIUtility.singleLineHeight + csgModel.modifiers[i].GUIHeight + 8;
+            
+            modifierListReorderable.drawElementCallback = (Rect rect, int index, bool isActive, bool isFocused) =>
+            {
+                if (csgModel.modifiers[index] != null)
+                    csgModel.modifiers[index].DrawModifierGUI(new Rect(rect.x, rect.y, rect.width, csgModel.modifiers[index].GUIHeight));
+            };
+
+            modifierListReorderable.onAddDropdownCallback = (buttonRect, _) =>
+            {
+                GenericMenu menu = new GenericMenu();
+                foreach (var type in TypeCache.GetTypesDerivedFrom<BrushModifier>())
+                {
+                    if (type.IsAbstract) continue;
+                    menu.AddItem(new GUIContent(type.Name), false, () =>
+                    {
+                        csgModel.AddModifier((BrushModifier)Activator.CreateInstance(type));
+                    });
+                    menu.DropDown(buttonRect);
+                    EditorUtility.SetDirty(csgModel);
+                }
+            };
+            
             // Build settings for the next build
-            // generateCollisionMeshesProperty = serializedObject.FindProperty("buildSettings.GenerateCollisionMeshes");
             generateTangentsProperty = serializedObject.FindProperty("buildSettings.GenerateTangents");
             meshSplitModeProperty = serializedObject.FindProperty("buildSettings.MeshSplitMode");
             saveMeshesAsAssetsProperty = serializedObject.FindProperty("buildSettings.SaveMeshesAsAssets");
@@ -68,6 +102,7 @@ namespace Sabresaurus.SabreCSG
             lastBuildDefaultVisualMaterialProperty = serializedObject.FindProperty("lastBuildSettings.DefaultVisualMaterial");
         }
 
+        private UnityEditorInternal.ReorderableList modifierListReorderable;
         public override void OnInspectorGUI()
         {
             CSGModel csgModel = (CSGModel)target;
@@ -85,7 +120,6 @@ namespace Sabresaurus.SabreCSG
                 EditorGUIUtility.fieldWidth = 0;
                 EditorGUIUtility.labelWidth = 160;
                 
-                // EditorGUILayout.PropertyField(generateCollisionMeshesProperty, new GUIContent("Generate Collision Meshes"));
                 EditorGUILayout.PropertyField(generateTangentsProperty, new GUIContent("Generate Tangents"));
                 EditorGUILayout.PropertyField(meshSplitModeProperty, new GUIContent("Mesh Split Mode", "How the built geometry is divided into meshes. Every mesh still uses a single material."));
 
@@ -125,18 +159,6 @@ namespace Sabresaurus.SabreCSG
 
             using (new NamedVerticalScope("Default Material"))
             {
-                PhysicMaterial lastPhysicsMaterial = defaultPhysicsMaterialProperty.objectReferenceValue as PhysicMaterial;
-
-                EditorGUI.BeginChangeCheck();
-                EditorGUILayout.PropertyField(defaultPhysicsMaterialProperty, new GUIContent("Default Physics Material"));
-                if (EditorGUI.EndChangeCheck())
-                {
-                    PhysicMaterial newPhysicsMaterial = defaultPhysicsMaterialProperty.objectReferenceValue as PhysicMaterial;
-
-                    // Update the built mesh colliders that use the old material
-                    UpdatePhysicsMaterial(lastPhysicsMaterial, newPhysicsMaterial);
-                }
-
                 // Track the last visual material, so that if the user changes it we can update built renderers instantly
                 Material lastVisualMaterial = defaultVisualMaterialProperty.objectReferenceValue as Material;
 
@@ -200,6 +222,35 @@ namespace Sabresaurus.SabreCSG
                 {
                     csgModel.ExportOBJ(true);
                 }
+            }
+
+            using (NamedVerticalScope scope = new NamedVerticalScope("Modifiers"))
+            {
+                // scrollVector = EditorGUILayout.BeginScrollView(scrollVector, GUILayout.MaxHeight(500));
+                modifierListReorderable.DoLayoutList();
+                if (csgModel.modifiers != null) {
+                    bool anyChanges = false;
+                    foreach (BrushModifier modifier in csgModel.modifiers)
+                        if (modifier.changed)
+                            anyChanges = true;
+                    // todo:
+                    // make this function bruh
+                    // if (anyChanges)
+                    //     foreach (BrushCache cache in csgModel.caches)
+                    //         cache.shouldBuildVisual = true;
+                }
+                // EditorGUILayout.EndScrollView();
+            }
+            
+            using (new NamedVerticalScope("Stats"))
+            {
+                BuildMetrics buildMetrics = csgModel.BuildMetrics;
+
+                GUILayout.Label("Brushes: " + csgModel.BrushCount);
+                GUILayout.Label("Vertices: " + buildMetrics.TotalVertices);
+                GUILayout.Label("Triangles: " + buildMetrics.TotalTriangles);
+                GUILayout.Label("Meshes: " + buildMetrics.TotalMeshes);
+                GUILayout.Label("Build Time: " + buildMetrics.BuildTime.ToString());
             }
 
             using (new NamedVerticalScope("Import"))
@@ -304,18 +355,7 @@ namespace Sabresaurus.SabreCSG
                 EditorGUILayout.EndHorizontal();
                 GuiLayoutEndImporterSection();
             }
-
-            using (new NamedVerticalScope("Stats"))
-            {
-                BuildMetrics buildMetrics = csgModel.BuildMetrics;
-
-                GUILayout.Label("Brushes: " + csgModel.BrushCount);
-                GUILayout.Label("Vertices: " + buildMetrics.TotalVertices);
-                GUILayout.Label("Triangles: " + buildMetrics.TotalTriangles);
-                GUILayout.Label("Meshes: " + buildMetrics.TotalMeshes);
-                GUILayout.Label("Build Time: " + buildMetrics.BuildTime.ToString());
-            }
-
+            
             // Make sure any serialize property changes are committed to the underlying Unity Object
             bool anyApplied = this.serializedObject.ApplyModifiedProperties();
 
@@ -384,33 +424,6 @@ namespace Sabresaurus.SabreCSG
                         }
                     }
                 }
-            }
-        }
-
-        private void UpdatePhysicsMaterial(PhysicMaterial oldMaterial, PhysicMaterial newMaterial)
-        {
-            // If the physics material has changed
-            if (newMaterial != oldMaterial)
-            {
-                CSGModel csgModel = (CSGModel)target;
-
-                // Update the built mesh renderers that use the old material
-                Transform meshGroup = csgModel.GetMeshGroupTransform();
-
-                if (meshGroup != null)
-                {
-                    MeshCollider[] meshColliders = meshGroup.GetComponentsInChildren<MeshCollider>();
-                    for (int i = 0; i < meshColliders.Length; i++)
-                    {
-                        if (meshColliders[i].sharedMaterial == oldMaterial)
-                        {
-                            meshColliders[i].sharedMaterial = newMaterial;
-                        }
-                    }
-                }
-
-                // Update the last build's default material because we don't need to build again
-                lastBuildDefaultPhysicsMaterialProperty.objectReferenceValue = newMaterial;
             }
         }
 

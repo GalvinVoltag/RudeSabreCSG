@@ -100,7 +100,9 @@ namespace Sabresaurus.SabreCSG
         /// Gets or sets the sphere side count.
         /// </summary>
         /// <value>The sphere side count.</value>
-        public int SphereSideCount { get { return sphereSideCount; } set { sphereSideCount = value; } }
+        public int SphereSideCount { get => sphereSideCount;
+            set => sphereSideCount = value;
+        }
 
         /// <summary>
         /// The icon sphere iteration count.
@@ -127,9 +129,7 @@ namespace Sabresaurus.SabreCSG
         private BrushBase brushController = null;
 
         private int cachedInstanceID = 0;
-
-        private CSGModelBase parentCsgModel;
-
+        
         [SerializeField]
         private WorldTransformData cachedWorldTransform;
 
@@ -172,7 +172,7 @@ namespace Sabresaurus.SabreCSG
         /// Gets the beautiful name of the brush used in auto-generation of the hierarchy name.
         /// </summary>
         /// <value>The beautiful name of the brush.</value>
-        public override string BeautifulBrushName
+        public override string prettyName
         {
             get
             {
@@ -209,7 +209,7 @@ namespace Sabresaurus.SabreCSG
                         return "Capsule Brush";
 
                     default:
-                        return base.BeautifulBrushName;
+                        return base.prettyName;
                 }
             }
         }
@@ -221,9 +221,13 @@ namespace Sabresaurus.SabreCSG
 
         // basic idea is, after all the splits if a polygon is behind all, then
         // it is definitely inside the brush
+        // todo: decide what to do with subtractive brushes. Enough procrastination of implementation.
+        // this seems fast enough, optimization is not much of a problem here per se.
         public override List<Polygon> Build(out bool changed)
         {
             changed = false;
+            // maybe directly override builtPolygons, or make this a field to not
+            // create GC pressure.
             List<Polygon> generatedPolygons = new List<Polygon>();
             if (!isActiveAndEnabled)
                 DestroyBuiltMesh();
@@ -236,7 +240,9 @@ namespace Sabresaurus.SabreCSG
                 
 			    foreach (var sourcePolygon in cache.Polygons)
                     generatedPolygons.Add(sourcePolygon.DeepCopy());
+                // Idk if this allocates memory, and if there is a way to do the same without
 			    HashSet<Polygon> polygonsToRemove = new HashSet<Polygon>();
+                
 			    
 			    foreach (var intersectingCache in cache.IntersectingVisualBrushCaches)
 			    {
@@ -247,11 +253,15 @@ namespace Sabresaurus.SabreCSG
 
 				    // subtractive brush should always start from source polygons... maybe?
 				    // intersecting two brushes remove all faces in subtractive brushes.
+                    // also 999 cap for safety during coding. Unity likes to compile whenever
+                    // I unfocus Rider, and it drives me insane. So unfinished code can cause
+                    // infinite loops.
 				    for (int i=0; i < generatedPolygons.Count && i < 999; i++)
 				    {
 					    Polygon polygon = generatedPolygons[i];
                         
-					    for (int j=0; j < intersectingCache.Polygons.Length; j++)
+                        // infinite loop protection here too.
+					    for (int j=0; j < intersectingCache.Polygons.Length && j < 999; j++)
 					    {
 						    Polygon intersectingPolygon = intersectingCache.Polygons[j];
 						    Polygon.PolygonPlaneRelation test =
@@ -262,14 +272,9 @@ namespace Sabresaurus.SabreCSG
 							    continue;
 						    
 						    
-						    if ( polygonsToRemove.Contains(polygon))
-						    {
-							    if (!Polygon.Hitting(intersectingPolygon, polygon, 0.001f))
-								    continue;
-						    }
-						    else 
-							    if (!Polygon.Hitting(intersectingPolygon, polygon, -0.001f))
-								    continue;
+						    
+							if (!Polygon.Hitting(intersectingPolygon, polygon, 0.001f))
+								continue;
 					    
 						    if (!Polygon.SplitPolygon(polygon, 
 							        out Polygon front, 
@@ -571,9 +576,8 @@ namespace Sabresaurus.SabreCSG
             brushCache.Set(mode, cachedTransformedPolygons, cachedTransformedBounds, markUnbuilt);
         }
 
-        public override void RecalculateIntersections(bool skip = true)
+        public override void RecalculateIntersections()
         {
-            // if (skip) return;
             CSGModelBase csgModel = GetCSGModel();
             if (csgModel != null)
             {
@@ -601,14 +605,14 @@ namespace Sabresaurus.SabreCSG
             }
         }
 
-        public override void RecalculateIntersections(List<Brush> brushes, bool isRootChange, bool skip = true)
+        public override void RecalculateIntersections(List<Brush> brushes, bool isRootChange)
         {
             // if (skip) return;
             // Debug.Log("recalculating intersections for primitive brush", this);
             
             List<Brush> previousVisualIntersections = brushCache.IntersectingVisualBrushes;
 
-            List<Brush> intersectingVisualBrushes = CalculateIntersectingBrushes(this, brushes, false);
+            List<Brush> intersectingVisualBrushes = CalculateIntersectingBrushes(this, brushes);
 
             brushCache.SetIntersection(intersectingVisualBrushes);
 
@@ -751,7 +755,7 @@ namespace Sabresaurus.SabreCSG
             if (parentCSGModel != null)
             {
                 // don't track brushes while a large scene update is going on.
-                if (parentCSGModel == null || parentCsgModel.IsUpdating) return;
+                // if (parentCsgModel.IsUpdating) return;
 
                 bool newBrush = parentCSGModel.TrackBrush(this);
 

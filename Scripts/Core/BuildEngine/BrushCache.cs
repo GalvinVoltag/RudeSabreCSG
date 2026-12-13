@@ -35,21 +35,11 @@ namespace Sabresaurus.SabreCSG
 
 		[NonSerialized]
 		List<BrushCache> intersectingVisualBrushCaches = null;
-
-		[SerializeField]
-		List<Brush> intersectingCollisionBrushes = new List<Brush>();
-
-		[NonSerialized]
-		List<BrushCache> intersectingCollisionBrushCaches = null;
-
+		
 		[SerializeField, FormerlySerializedAs("builtPolygons")]
 		internal List<Polygon> builtVisualPolygons = new List<Polygon>();
 		
-		[SerializeField]
-		bool collisionVisualEqual = false;
-
 		internal List<KeyValuePair<Polygon, BrushCache>> stolenVisualPolygons = new List<KeyValuePair<Polygon, BrushCache>>();
-		internal List<KeyValuePair<Polygon, BrushCache>> stolenCollisionPolygons = new List<KeyValuePair<Polygon, BrushCache>>();
 
 		public CSGMode Mode {
 			get {
@@ -121,52 +111,11 @@ namespace Sabresaurus.SabreCSG
 			}
 		}
 
-		public List<Brush> IntersectingCollisionBrushes 
-		{
-			get 
-			{
-				return intersectingCollisionBrushes;
-			}
-		}
-
-		public List<BrushCache> IntersectingCollisionBrushCaches 
-		{
-			get 
-			{
-				// Recreate at run time
-				if(intersectingCollisionBrushCaches == null)
-				{
-					intersectingCollisionBrushCaches = new List<BrushCache>(intersectingCollisionBrushes.Count);
-					for (int i = 0; i < intersectingCollisionBrushes.Count; i++) 
-					{
-						if(intersectingCollisionBrushes[i] != null)
-						{
-							intersectingCollisionBrushCaches.Add(intersectingCollisionBrushes[i].BrushCache);
-						}
-						else
-						{
-							// Add a null item anyway, to preserve indexing
-							intersectingCollisionBrushCaches.Add(null);
-						}
-					}
-				}
-				return intersectingCollisionBrushCaches;
-			}
-		}
-
 		public List<Polygon> BuiltVisualPolygons 
 		{
 			get 
 			{
 				return builtVisualPolygons;
-			}
-		}
-
-		public bool CollisionVisualEqual
-		{
-			get
-			{
-				return collisionVisualEqual;
 			}
 		}
 
@@ -334,10 +283,7 @@ namespace Sabresaurus.SabreCSG
 		public int AssignUniqueIDs (int startingIndex, 
 			bool isVisible,
 			PolygonEntry[] oldVisualPolygonIndex, 
-			PolygonEntry[] newVisualPolygonIndex,
-			bool hasCollision,
-			PolygonEntry[] oldCollisionPolygonIndex, 
-			PolygonEntry[] newCollisionPolygonIndex)
+			PolygonEntry[] newVisualPolygonIndex)
 		{
 			int assignedCount = 0;
 
@@ -360,17 +306,6 @@ namespace Sabresaurus.SabreCSG
 							newVisualPolygonIndex[newUniqueIndex] = entry;
 						}
 					}
-
-					if(hasCollision)
-					{
-						if(previousUniqueIndex != -1 && oldCollisionPolygonIndex.Length > previousUniqueIndex)
-						{
-							// Transfer mapping from old index to new
-							PolygonEntry entry = oldCollisionPolygonIndex[previousUniqueIndex];
-
-							newCollisionPolygonIndex[newUniqueIndex] = entry;
-						}
-					}
 				}
 			}
 
@@ -379,7 +314,7 @@ namespace Sabresaurus.SabreCSG
 			return assignedCount;
 		}
 
-		public void ResetForBuild(PolygonEntry[] newVisualPolygonIndex, PolygonEntry[] newCollisionPolygonIndex)
+		public void ResetForBuild(PolygonEntry[] newVisualPolygonIndex)
 		{
 			builtVisualPolygons.Clear();
 
@@ -387,7 +322,6 @@ namespace Sabresaurus.SabreCSG
 			{
 				int polygonIndex = polygons[i].UniqueIndex;
 				newVisualPolygonIndex[polygonIndex] = null;
-				newCollisionPolygonIndex[polygonIndex] = null;
 			}
 		}
 
@@ -410,11 +344,6 @@ namespace Sabresaurus.SabreCSG
         internal static void NotifyOfStolenVisualPolygon(BrushCache mainCache, BrushCache brushCacheSource, Polygon newPolygon)
         {
             mainCache.stolenVisualPolygons.Add(new KeyValuePair<Polygon, BrushCache>(newPolygon, brushCacheSource));
-        }
-
-        internal static void NotifyOfStolenCollisionPolygon(BrushCache mainCache, BrushCache brushCacheSource, Polygon newPolygon)
-        {
-            mainCache.stolenCollisionPolygons.Add(new KeyValuePair<Polygon, BrushCache>(newPolygon, brushCacheSource));
         }
 
         internal static void ReclaimStolenVisualPolygons(BrushCache mainCache)

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using SabreCSG.Modifiers;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -27,11 +28,12 @@ namespace Sabresaurus.SabreCSG
 		/// caches of this brush that contains its built polygons
 		/// </summary>
 		public abstract BrushCache[] caches { get; }
-
+		
 		public abstract List<Polygon> Build(out bool changed);
 
 		public virtual List<Polygon> ApplyModifiers(List<Polygon> polygons)
 		{
+			modifiers ??= new List<BrushModifier>();
 			for (int i=modifiers.Count-1; i>=0; i--)
 			{
 				if (modifiers[i] == null)
@@ -45,16 +47,28 @@ namespace Sabresaurus.SabreCSG
 			return polygons;
 		}
 
-		protected List<BrushModifier> modifiers = new List<BrushModifier>();
+		[SerializeReference]
+		public List<BrushModifier> modifiers;
+
+		private void Reset()
+		{
+			modifiers = new List<BrushModifier>();
+			EditorUtility.SetDirty(this);
+		}
 
 		public void AddModifier(BrushModifier modifier)
 		{
+			modifiers ??= new List<BrushModifier>();
+			Undo.RegisterCompleteObjectUndo(this, "Added Modifier " + modifier.GetType().Name);
 			modifiers.Add(modifier);
+			EditorUtility.SetDirty(this);
 		}
 		
 		public void RemoveModifier(BrushModifier modifier)
 		{
+			Undo.RegisterCompleteObjectUndo(this, "Removed Modifier " + modifier.GetType().Name);
 			modifiers.Remove(modifier);
+			EditorUtility.SetDirty(this);
 		}
 		
 		[SerializeField]
@@ -63,6 +77,7 @@ namespace Sabresaurus.SabreCSG
 		[SerializeField,FormerlySerializedAs("isDetailBrush")]
 		protected bool isNoCSG;
 
+		// need this one
 		[SerializeField]
 		protected bool hasCollision = true;
 
@@ -146,14 +161,8 @@ namespace Sabresaurus.SabreCSG
 
 		public bool HasCollision
 		{
-			get
-			{
-				return hasCollision;
-			}
-			set
-			{
-				hasCollision = value;
-			}
+			get => hasCollision;
+			set => hasCollision = value;
 		}
 
         /// <summary>
@@ -176,7 +185,7 @@ namespace Sabresaurus.SabreCSG
         /// Gets the beautiful name of the brush used in auto-generation of the hierarchy name.
         /// </summary>
         /// <value>The beautiful name of the brush.</value>
-        public virtual string BeautifulBrushName
+        public virtual string prettyName
         {
             get
             {
@@ -192,7 +201,7 @@ namespace Sabresaurus.SabreCSG
         {
             get
             {
-                return BeautifulBrushName + " (" + GetBounds().ToGeneratedHierarchyString() + ")";
+                return prettyName + " (" + GetBounds().ToGeneratedHierarchyString() + ")";
             }
         }
 
@@ -239,38 +248,10 @@ namespace Sabresaurus.SabreCSG
                 Transform volume2 = transform.Find(Constants.GameObjectVolumeComponentIdentifier);
                 if (volume2 != null)
                     GameObject.DestroyImmediate(volume2.gameObject);
-
-                // create the game object with convex mesh collider:
-                Mesh mesh = new Mesh();
-                BrushFactory.GenerateMeshFromPolygonsFast(self.GetPolygons(), ref mesh, 0.0f);
-                GameObject gameObject = CreateVolumeMeshCollider(mesh);
-                gameObject.transform.position = transform.position;
-                gameObject.transform.rotation = transform.rotation;
-
+                
                 // execute custom volume generation code:
                 Volume.OnCreateVolume(gameObject);
             }
-        }
-
-        /// <summary>
-        /// Creates the game object for the volume brush including a mesh collider.
-        /// </summary>
-        /// <param name="mesh">The mesh to be used for the mesh collider.</param>
-        /// <returns>The created game object.</returns>
-        internal GameObject CreateVolumeMeshCollider(Mesh mesh)
-        {
-            GameObject volumeMesh = new GameObject(Constants.GameObjectVolumeComponentIdentifier, typeof(MeshCollider));
-            volumeMesh.transform.SetParent(transform, false);
-#if UNITY_EDITOR
-            if (!CurrentSettings.ShowHiddenGameObjectsInHierarchy)
-                volumeMesh.hideFlags = HideFlags.HideInHierarchy | HideFlags.NotEditable;
-#endif
-            // Set the mesh to be used for triggers.
-            MeshCollider meshCollider = volumeMesh.GetComponent<MeshCollider>();
-            meshCollider.sharedMesh = mesh;
-            meshCollider.convex = true;
-            meshCollider.isTrigger = true;
-            return volumeMesh;
         }
 
         /// <summary>

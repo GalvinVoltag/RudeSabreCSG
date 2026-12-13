@@ -62,6 +62,7 @@ namespace Sabresaurus.SabreCSG
             style.fontSize = 9;
 
             style.border = new RectOffset(10, 32, 1, 1);
+            style.normal.textColor = Color.black;
 
             Rect lastRect = GUILayoutUtility.GetLastRect();
             scopeRect = lastRect;

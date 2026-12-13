@@ -35,10 +35,7 @@ namespace Sabresaurus.SabreCSG
 			// Cached triangulations for the polygons
 			[SerializeField]
 			public PolygonEntry[] VisualPolygonIndex = new PolygonEntry[0];
-
-			[SerializeField]
-			public PolygonEntry[] CollisionPolygonIndex = new PolygonEntry[0];
-
+			
 			public void SetVisualMapping(Brush brush, List<Polygon> polygons)
 			{
 				for (int i = 0; i < visualPolygonMappings.Count; i++) 
@@ -81,7 +78,6 @@ namespace Sabresaurus.SabreCSG
 			public void ClearAll()
 			{
 				VisualPolygonIndex = new PolygonEntry[0];
-				CollisionPolygonIndex = new PolygonEntry[0];
 
 				visualPolygons = null;
 				visualPolygonMappings = new List<BrushPolygonMapping>();
