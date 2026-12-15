@@ -42,7 +42,7 @@ namespace Sabresaurus.SabreCSG
 					Vertex newVertex2;
 					
 					// Attempt to split the polygon
-					if(Polygon.SplitPolygon(polygons[polygonIndex], out frontPolygon, out backPolygon, out newVertex1, out newVertex2, splitPlane))
+					if(Polygon.SplitByPlane(polygons[polygonIndex], out frontPolygon, out backPolygon, out newVertex1, out newVertex2, splitPlane))
 					{
 						// If the split algorithm was successful (produced two valid polygons) then add each polygon to 
 						// their respective points and track the intersection points
@@ -176,7 +176,7 @@ namespace Sabresaurus.SabreCSG
                     Vertex newVertex2;
 
                     // Attempt to split the polygon
-                    if (Polygon.SplitPolygon(polygons[polygonIndex], out frontPolygon, out backPolygon, out newVertex1, out newVertex2, splitPlane))
+                    if (Polygon.SplitByPlane(polygons[polygonIndex], out frontPolygon, out backPolygon, out newVertex1, out newVertex2, splitPlane))
                     {
                         // If the split algorithm was successful (produced two valid polygons) then add each polygon to 
                         // their respective points and track the intersection points

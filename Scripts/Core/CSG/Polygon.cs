@@ -675,7 +675,33 @@ namespace Sabresaurus.SabreCSG
             return PolygonPlaneRelation.Coplanar;
         }
 
-        public static bool SplitPolygon(Polygon polygon, out Polygon frontPolygon, out Polygon backPolygon, out Vertex newVertex1, out Vertex newVertex2, UnityEngine.Plane clipPlane)
+        public static bool SplitByCoplanar(Polygon polygon, Polygon cutter, out Polygon inside, out List<Polygon> outside)
+        {
+            outside = new List<Polygon>();
+            inside = polygon;
+            
+            for (int i = 0; i < cutter.vertices.Length; i++)
+            {
+                Vertex vertex = cutter.vertices[i];
+
+                Plane cutPlane = new Plane(
+                    Vector3.Cross(
+                        (cutter.vertices[(i + 1) % cutter.vertices.Length].Position - vertex.Position).normalized, 
+                        cutter.Plane.normal),
+                    vertex.Position
+                    );
+                
+                if (SplitByPlane(inside, out Polygon front, out Polygon back, out _, out _, cutPlane))
+                {
+                    outside.Add(front);
+                    inside = back;
+                }
+                else if (back == null) return false;
+            }
+            return true;
+        }
+
+        public static bool SplitByPlane(Polygon polygon, out Polygon frontPolygon, out Polygon backPolygon, out Vertex newVertex1, out Vertex newVertex2, UnityEngine.Plane clipPlane)
         {
             newVertex1 = null;
             newVertex2 = null;

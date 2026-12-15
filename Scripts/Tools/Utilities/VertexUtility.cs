@@ -124,7 +124,7 @@ namespace Sabresaurus.SabreCSG
 					Vertex newVertex1;
 					Vertex newVertex2;
 
-					if(Polygon.SplitPolygon(newPolygons[i], out splitPolygon1, out splitPolygon2, out newVertex1, out newVertex2, splitPlane))
+					if(Polygon.SplitByPlane(newPolygons[i], out splitPolygon1, out splitPolygon2, out newVertex1, out newVertex2, splitPlane))
 					{
 						newPolygons[i] = splitPolygon1;
 						newPolygons.Insert(i+1, splitPolygon2);

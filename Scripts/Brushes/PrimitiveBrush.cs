@@ -5,6 +5,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using SabreCSG.Modifiers;
+using UnityEditor;
 using UnityEngine;
 
 namespace Sabresaurus.SabreCSG
@@ -231,11 +232,22 @@ namespace Sabresaurus.SabreCSG
             List<Polygon> generatedPolygons = new List<Polygon>();
             if (!isActiveAndEnabled)
                 DestroyBuiltMesh();
+
+            foreach (BrushCache cache in caches)
+                if (cache.shouldBuildVisual)
+                    changed = true;
+
+            if (!changed)
+            {
+                return generatedPolygonsCache;
+            }
+
             foreach (BrushCache cache in caches)
             {
                 if (!cache.shouldBuildVisual) {
                     generatedPolygons.AddRange(cache.builtVisualPolygons);
-                    continue; }
+                    continue; 
+                }
                 
                 
 			    foreach (var sourcePolygon in cache.Polygons)
@@ -262,21 +274,42 @@ namespace Sabresaurus.SabreCSG
                         
                         // infinite loop protection here too.
 					    for (int j=0; j < intersectingCache.Polygons.Length && j < 999; j++)
-					    {
+                        {
+                            if (i < 0 || i >= generatedPolygons.Count)
+                                continue;
+                            
 						    Polygon intersectingPolygon = intersectingCache.Polygons[j];
+                            
 						    Polygon.PolygonPlaneRelation test =
 							    Polygon.TestPolygonAgainstPlane(
                                     intersectingPolygon, polygon.Plane, 
                                     (cache.index < intersectingCache.index));
-						    if (test != Polygon.PolygonPlaneRelation.Spanning)
+
+                            // hole in coplanar faces place
+                            if (test == Polygon.PolygonPlaneRelation.Coplanar)
+                            {
+                                if (Vector3.Distance(polygon.Plane.normal, intersectingPolygon.Plane.normal) < MathHelper.EPSILON_3)
+                                    if (intersectingCache.index < cache.index)
+                                        continue;
+
+                                if (!Polygon.SplitByCoplanar(polygon, intersectingPolygon, out Polygon inside,
+                                        out List<Polygon> outside))
+                                    continue;
+                                
+                                if (outside.Count > 0)
+                                    generatedPolygons.AddRange(outside);
+                                generatedPolygons.RemoveAt(i);
+                                i--;
+                                break;
+                            }
+                            
+                            if (test != Polygon.PolygonPlaneRelation.Spanning)
 							    continue;
-						    
-						    
-						    
+                            
 							if (!Polygon.Hitting(intersectingPolygon, polygon, 0.001f))
 								continue;
 					    
-						    if (!Polygon.SplitPolygon(polygon, 
+						    if (!Polygon.SplitByPlane(polygon, 
 							        out Polygon front, 
 							        out Polygon back, 
 							        out _, out _,

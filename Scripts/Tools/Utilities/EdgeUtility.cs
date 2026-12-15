@@ -110,7 +110,7 @@ namespace Sabresaurus.SabreCSG
 					Vertex edge1Vertex;
 					Vertex edge2Vertex;
 
-					Polygon.SplitPolygon(polygon, out splitPolygon1, out splitPolygon2, out edge1Vertex, out edge2Vertex, splitPlane);
+					Polygon.SplitByPlane(polygon, out splitPolygon1, out splitPolygon2, out edge1Vertex, out edge2Vertex, splitPlane);
 
 					newEdges.Add(new Edge(edge1Vertex, edge2Vertex));
 					newPolygons.Remove(polygon);
