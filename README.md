@@ -1,9 +1,9 @@
 # AI Disclosure
-Most of the modifications to this fork are made by Claude and Rool, not by me. I am in the process of turning this project into a legit one by rewriting said sections.
+There are sections of this code made by Rool and Claude respectively. There are still a few things need refactoring until I can say this is an organic project.
 
-This was because I wanted to see if it was possible to make it work and alas, it is. If you work around the bugs and export your map, it will compile into a playable map.
+Though this has become a pretty stable tool arleady, with some missing re-additions.
 
-Give me some time to read through and understand how Sabre works in order to port it fully for Rude.
+Give me some time to read through and understand how Sabre works in order to port it fully for Rude myself.
 
 # RudeSabreCSG
 
@@ -19,15 +19,11 @@ Using Constructive Solid Geometry techniques SabreCSG allows you to add and subt
 
 SabreCSG was originally sold on the [Unity Asset Store](https://www.assetstore.unity3d.com/en/#!/content/47418), but as of 14th October 2016 has been [open sourced](http://sabrecsg.com/2016/10/14/sabrecsg-released-as-open-source/) under the MIT License (see LICENSE for details). It is now maintained on this [Github repository](https://github.com/sabresaurus/SabreCSG).
 
-## Core Features:
-(ones starting with a + are extra to by RudeSabreCSG)
+## Original Core Features:
 
 - Boolean CSG algorithm supporting partial rebuilding.
-- +Subdivide resulting mesh into grids for vertex lighting to work.
 - Draw tools to rapidly create levels by drawing brushes directly.
 - Resize tools allow you to resize spaces intuitively.
-- +Chose between splitting resulting mesh per material, per brush, or per group.
-- +Have multiple CSGModel instances in the same scene for having multiple rooms.
 - Vertex tools to refine and add precision details.
 - Change materials or edit UVs with surface tools built for level design.
 - Clip planes allow you to bevel brushes or even split them in two.
@@ -35,11 +31,19 @@ SabreCSG was originally sold on the [Unity Asset Store](https://www.assetstore.u
 - Vertex Colors - Apply vertex colors per face which are baked into the built meshes.
 - Experimental Code API - Experimental support for procedurally generating levels through code.
 
+## My Additions:
+- Subdivide resulting mesh into grids, so vertex lighting works.
+- Modifiers! This is completely new and wasn't even that hard to add.
+- Meshes split per brush and positioned locally. So ULTRAKILL related ligting bugs are minimal.
+- Have multiple CSGModel instances in the same scene for having multiple rooms.
+- Use prefabs so your doors automatically make holes on walls.
+- Some extra things I probably even forgot I added.
+
 Documentation and videos on how to use SabreCSG are available at the [SabreCSG Learn website](http://sabrecsg.com/learn/) or the [wiki](https://github.com/sabresaurus/SabreCSG/wiki).
 
 ## Notes for how to get around certain bugs:
 - UI works sometimes, and doesn't in other times. If you can't click on any gizmos, then just move the camera a little with right click, or change your tool to Rotate or View.
-- The editor camera gets stuck sometimes. Changing Sabre tool to Face seems to relieve this bug at some times.
+- The editor camera gets stuck sometimes. Changing Sabre tool to Face seems to relieve this bug at some times. This is not me, it is from original Sabre for some reason.
 
 ## Download
 
