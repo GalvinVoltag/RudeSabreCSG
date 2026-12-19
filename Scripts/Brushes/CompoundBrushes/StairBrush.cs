@@ -177,7 +177,6 @@ namespace Sabresaurus.SabreCSG
                 generatedBrushes[i].transform.localPosition = localPosition;
 
 				generatedBrushes[i].Mode = this.Mode;
-				generatedBrushes[i].IsNoCSG = this.IsNoCSG;
 				generatedBrushes[i].IsVisible = this.IsVisible;
 				generatedBrushes[i].HasCollision = this.HasCollision;
 				BrushUtility.Resize(generatedBrushes[i], stepSize);

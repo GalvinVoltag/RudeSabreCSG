@@ -167,7 +167,6 @@ namespace Sabresaurus.SabreCSG
 
 			for (int i = 0; i < BrushCount; i++) {
 				generatedBrushes[i].Mode = this.Mode;
-				generatedBrushes[i].IsNoCSG = this.IsNoCSG;
 				generatedBrushes[i].IsVisible = this.IsVisible;
 				generatedBrushes[i].HasCollision = this.HasCollision;
 			}

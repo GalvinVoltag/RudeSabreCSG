@@ -291,10 +291,6 @@ namespace Sabresaurus.SabreCSG
             // we force NoCSG mode if special NoCSG operators are used.
             if (curvedWall) { slopedFloor = false; slopedCeiling = false; }
             if (fillToBottom) { slopedCeiling = false; }
-            if (slopedFloor || slopedCeiling)
-            {
-                this.IsNoCSG = true;
-            }
 
             // we calculate the bounds of the output csg.
             Bounds csgBounds = new Bounds();
@@ -305,7 +301,6 @@ namespace Sabresaurus.SabreCSG
             {
                 // copy our csg information to our child brushes.
                 generatedBrushes[i].Mode = this.Mode;
-                generatedBrushes[i].IsNoCSG = this.IsNoCSG;
                 generatedBrushes[i].IsVisible = this.IsVisible;
                 generatedBrushes[i].HasCollision = this.HasCollision;
 

@@ -39,7 +39,7 @@ namespace Sabresaurus.SabreCSG
 			{
 				if (_meshGroup != null) return _meshGroup;
 				_meshGroup = rootTransform.Find("MeshGroup");
-				if (meshGroup == null)
+				if (_meshGroup == null)
 				{
 					_meshGroup = new GameObject("MeshGroup").transform;
 					_meshGroup.parent = rootTransform;

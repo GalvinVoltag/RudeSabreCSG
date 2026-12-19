@@ -470,7 +470,7 @@ namespace Sabresaurus.SabreCSG
                             {
                                 outlineColor = new Color(0.6f, 1.0f, 0.6f);
                             }
-                            else if (brushes[brushIndex].IsNoCSG)
+                            else if (brushes[brushIndex].Mode == CSGMode.NoCSG)
                             {
                                 outlineColor = new Color(1f, 0.6f, 1.0f);
                             }
@@ -496,7 +496,7 @@ namespace Sabresaurus.SabreCSG
                             {
                                 outlineColor = new Color(0.0f, 1.0f, 0.0f);
                             }
-                            else if (brushes[brushIndex].IsNoCSG)
+                            else if (brushes[brushIndex].Mode == CSGMode.NoCSG)
                             {
                                 outlineColor = new Color(0.8f, 0.3f, 1.0f);
                             }
@@ -1238,6 +1238,7 @@ namespace Sabresaurus.SabreCSG
 
         private void OnHierarchyItemGUI(int instanceID, Rect drawRect)
         {
+            return;
             if (Event.current.type == EventType.ExecuteCommand)
             {
                 if (Event.current.commandName == "Duplicate")
@@ -1292,7 +1293,7 @@ namespace Sabresaurus.SabreCSG
                     {
                         Graphics.DrawTexture(drawRect, SabreCSGResources.CollisionIconTexture, iconMaterial);
                     }
-                    else if (brushBase.IsNoCSG)
+                    else if (brushBase.Mode == CSGMode.NoCSG)
                     {
                         Graphics.DrawTexture(drawRect, SabreCSGResources.NoCSGIconTexture, iconMaterial);
                     }
@@ -1938,6 +1939,7 @@ namespace Sabresaurus.SabreCSG
 
         public override void OnFinalizeVisualMesh(GameObject newGameObject, Mesh mesh)
         {
+            return;
             base.OnFinalizeVisualMesh(newGameObject, mesh);
 
             if (buildSettings.GenerateLightmapUVs)

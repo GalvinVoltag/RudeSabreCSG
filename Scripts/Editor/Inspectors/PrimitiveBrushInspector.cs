@@ -1,6 +1,8 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 
@@ -43,6 +45,28 @@ namespace Sabresaurus.SabreCSG
             icoSphereIterationCountProp = serializedObject.FindProperty("icoSphereIterationCount");
         }
 
+        private void ChangeBrushesToType(BrushShape newShape)
+        {
+            Undo.RecordObjects(targets, "Change Brush Type");
+            PrimitiveBrush[] brushes = BrushTargets.Cast<PrimitiveBrush>().ToArray();
+            foreach (PrimitiveBrush brush in brushes)
+            {
+                Bounds localBounds = brush.GetBounds();
+                brush.shape = newShape;
+                brush.sourcePolygons = newShape.GetSourcePolygons(brush);
+
+                if (localBounds.size != new Vector3(2, 2, 2))
+                {
+                    BrushUtility.Resize(brush, localBounds.size);
+                }
+                else
+                {
+                    brush.Invalidate(true);
+                }
+            }
+        }
+        
+        
         private void ChangeBrushesToType(PrimitiveBrushType newType)
         {
             Undo.RecordObjects(targets, "Change Brush Type");
@@ -94,6 +118,21 @@ namespace Sabresaurus.SabreCSG
             }
         }
 
+        private void DrawBrushButton(BrushShape brushShape, BrushShape currentShape,
+            GUIStyle brushButtonStyle, GUIStyle labelStyle, int width, int height, bool shortMode)
+        {
+            GUI.enabled = currentShape == null || currentShape.GetType() != brushShape.GetType();
+            if (GUILayout.Button(new GUIContent(" ", (Texture2D)SabreCSGResources.LoadObject(brushShape.IconPath)), brushButtonStyle, GUILayout.Width(width), GUILayout.Height(height) ))
+            {
+                ChangeBrushesToType(brushShape);
+            }
+
+            Rect lastRect = GUILayoutUtility.GetLastRect();
+            
+            GUI.Label(lastRect, brushShape.DisplayName, labelStyle);
+            GUI.enabled = true;
+        }
+        
         private void DrawBrushButton(PrimitiveBrushType brushType, PrimitiveBrushType? activeType, GUIStyle brushButtonStyle, GUIStyle labelStyle, int width, int height, bool shortMode)
         {
             GUI.enabled = !activeType.HasValue || activeType.Value != brushType;
@@ -134,87 +173,46 @@ namespace Sabresaurus.SabreCSG
             {
                 scope.WikiLink = "Brush-Properties#prisms-and-other-brush-types";
 
-                GUILayout.BeginHorizontal();
+                float areaWidth = drawableWidth;
+                int columns = Mathf.Max(1, Mathf.FloorToInt(areaWidth / (60 + 2))); // +2 for spacing
+                int buttonWidth = Mathf.FloorToInt((areaWidth - 2 * (columns - 1)) / columns);
+                int buttonHeight = 60;
 
-                float areaWidth = drawableWidth - 18;
-                int buttonWidth = Mathf.RoundToInt(areaWidth / 5f);
-                int stretchButtonWidth = Mathf.RoundToInt(areaWidth - buttonWidth * 4); // To ensure a justified alignment one button must be stretched slightly
-                int buttonHeight = 50;
-
-                GUIStyle brushButtonStyle = new GUIStyle(GUI.skin.button);
-                brushButtonStyle.imagePosition = ImagePosition.ImageAbove;
-                brushButtonStyle.fontSize = 10;
-
-                GUIStyle labelStyle = new GUIStyle(GUI.skin.label);
-                labelStyle.alignment = TextAnchor.LowerCenter;
-                labelStyle.fontSize = brushButtonStyle.fontSize;
-
+                // var types = new[] { PrimitiveBrushType.Cube, PrimitiveBrushType.Prism, PrimitiveBrushType.Cylinder, 
+                //     PrimitiveBrushType.Sphere, PrimitiveBrushType.IcoSphere, PrimitiveBrushType.Cone, PrimitiveBrushType.Capsule };
+                
                 bool shortMode = (areaWidth < 260); // Whether certain words need to be abbreviated to fit in the box
+                
+                GUIStyle brushButtonStyle = new GUIStyle(GUI.skin.button) {
+                    imagePosition = ImagePosition.ImageAbove,
+                    fontSize = 10 };
 
-                DrawBrushButton(PrimitiveBrushType.Cube, activeType, brushButtonStyle, labelStyle, buttonWidth, buttonHeight, shortMode);
-                DrawBrushButton(PrimitiveBrushType.Prism, activeType, brushButtonStyle, labelStyle, buttonWidth, buttonHeight, shortMode);
-                DrawBrushButton(PrimitiveBrushType.Cylinder, activeType, brushButtonStyle, labelStyle, stretchButtonWidth, buttonHeight, shortMode);
-                DrawBrushButton(PrimitiveBrushType.Sphere, activeType, brushButtonStyle, labelStyle, buttonWidth, buttonHeight, shortMode);
-                DrawBrushButton(PrimitiveBrushType.IcoSphere, activeType, brushButtonStyle, labelStyle, buttonWidth, buttonHeight, shortMode);
+                GUIStyle labelStyle = new GUIStyle(GUI.skin.label) {
+                    alignment = TextAnchor.LowerCenter,
+                    fontSize = brushButtonStyle.fontSize };
 
-                GUILayout.EndHorizontal();
+                for (int i = 0; i < BrushShape.AllBrushShapes.Length; i++)
+                {
+                    if (i % columns == 0)
+                    {
+                        GUILayout.BeginHorizontal();
+                        GUILayout.FlexibleSpace();
+                    }
+                    DrawBrushButton(BrushShape.AllBrushShapes[i], ((PrimitiveBrush)BrushTarget).shape, brushButtonStyle, labelStyle, buttonWidth, buttonHeight, shortMode);
+                    if (i % columns == columns - 1 || i == BrushShape.AllBrushShapes.Length - 1)
+                    {
+                        GUILayout.FlexibleSpace();
+                        GUILayout.EndHorizontal();
+                    }
+                }
+                
                 GUILayout.BeginHorizontal();
 
-                DrawBrushButton(PrimitiveBrushType.Cone, activeType, brushButtonStyle, labelStyle, buttonWidth, buttonHeight, shortMode);
-                DrawBrushButton(PrimitiveBrushType.Capsule, activeType, brushButtonStyle, labelStyle, buttonWidth, buttonHeight, shortMode);
-
-                GUI.enabled = true; // Reset GUI enabled so that the next items aren't disabled
-                GUILayout.EndHorizontal();
-
-                GUILayout.BeginHorizontal();
-
-                if (activeType.HasValue)
-                {
-                    GUILayout.Label("Active: " + selectedTypes[0]);
-                }
-                else
-                {
-                    GUILayout.Label("Active: Mixed");
-                }
-
-                if (activeType.HasValue)
-                {
-                    EditorGUIUtility.labelWidth = 60;
-                    EditorGUIUtility.fieldWidth = 50;
-                    EditorGUI.BeginChangeCheck();
-                    if (activeType.Value == PrimitiveBrushType.Prism)
-                    {
-                        EditorGUILayout.PropertyField(prismSideCountProp, new GUIContent("Sides"));
-                    }
-                    else if (activeType.Value == PrimitiveBrushType.Cylinder)
-                    {
-                        EditorGUILayout.PropertyField(cylinderSideCountProp, new GUIContent("Sides"));
-                    }
-                    else if (activeType.Value == PrimitiveBrushType.Sphere)
-                    {
-                        EditorGUILayout.PropertyField(sphereSideCountProp, new GUIContent("Sides"));
-                    }
-                    else if (activeType.Value == PrimitiveBrushType.IcoSphere)
-                    {
-                        EditorGUILayout.PropertyField(icoSphereIterationCountProp, new GUIContent("Iterations"));
-                    }
-                    else if (activeType.Value == PrimitiveBrushType.Cone)
-                    {
-                        EditorGUILayout.PropertyField(coneSideCountProp, new GUIContent("Sides"));
-                    }
-                    else if (activeType.Value == PrimitiveBrushType.Capsule)
-                    {
-                        EditorGUILayout.BeginVertical();
-                        EditorGUILayout.PropertyField(capsuleHeightProp, new GUIContent("Height"));
-                        EditorGUILayout.PropertyField(capsuleSideCountProp, new GUIContent("Sides"));
-                        EditorGUILayout.EndVertical();
-                    }
-                    if (EditorGUI.EndChangeCheck())
-                    {
-                        // One of the properties has changed
-                        serializedObject.ApplyModifiedProperties();
-                        ResetPolygonsKeepScale();
-                    }
+                if (((PrimitiveBrush)BrushTarget).shape != null) {
+                    GUILayout.BeginVertical();
+                    GUILayout.Label("Active: " + ((PrimitiveBrush)BrushTarget).shape.DisplayName);
+                    ((PrimitiveBrush)BrushTarget).shape.DrawSettings((PrimitiveBrush)BrushTarget);
+                    GUILayout.EndVertical();
                 }
 
                 GUILayout.EndHorizontal();

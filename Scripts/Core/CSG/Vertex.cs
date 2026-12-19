@@ -6,6 +6,11 @@ using UnityEngine;
 
 namespace Sabresaurus.SabreCSG
 {
+    public enum UVRelation
+    {
+        XY, XZ, YZ
+    }
+    
     /// <summary>
     /// A vertex (plural vertices) describes the position of a point in 3D space. With additional
     /// attributes for lighting, texturing and coloring.
@@ -51,6 +56,45 @@ namespace Sabresaurus.SabreCSG
             Position = position;
             UV = uv;
             Normal = normal;
+        }
+        
+        /// <summary>
+        /// Initializes a new instance of the <see cref="Vertex"/> class.
+        /// </summary>
+        /// <param name="x">x position</param>
+        /// <param name="y">y position</param>
+        /// <param name="z">z position</param>
+        /// <param name="u">u of UV</param>
+        /// <param name="v">v of UV</param>
+        /// <param name="nx">x of normal</param>
+        /// <param name="ny">y of normal</param>
+        /// <param name="nz">z of normal</param>
+        public Vertex(float x = 0, float y = 0, float z = 0, float u = 0, float v = 0, float nx = 0, float ny = 0, float nz = 0)
+        {
+            Position = new Vector3(x, y, z);
+            UV = new Vector2(u, v);
+            Normal = new Vector3(nx, ny, nz);
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="Vertex"/> class.
+        /// </summary>
+        /// <param name="x">x position</param>
+        /// <param name="y">y position</param>
+        /// <param name="z">z position</param>
+        /// <param name="uvRelation">what position coordinates to copy to UV coordinates</param>
+        /// <param name="UVSize">what should the UV coordinates be divided with</param>
+        /// <param name="nx">x of normal</param>
+        /// <param name="ny">y of normal</param>
+        /// <param name="nz">z of normal</param>
+        public Vertex(float x, float y, float z, UVRelation uvRelation, float UVSize = 1, float nx = 0, float ny = 0, float nz = 0)
+        {
+            Position = new Vector3(x, y, z);
+            UV = uvRelation switch {
+                UVRelation.XY => new Vector2(x, y)/UVSize,
+                UVRelation.XZ => new Vector2(x, z)/UVSize,
+                UVRelation.YZ => new Vector2(y, z)/UVSize, };
+            Normal = new Vector3(nx, ny, nz);
         }
 
         /// <summary>

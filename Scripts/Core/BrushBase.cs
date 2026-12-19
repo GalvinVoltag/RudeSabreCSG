@@ -16,7 +16,9 @@ namespace Sabresaurus.SabreCSG
     {
         Add,
         Subtract,
-        Volume
+        Intersect,
+        Volume,
+        NoCSG
     };
 
     [ExecuteInEditMode]
@@ -74,9 +76,6 @@ namespace Sabresaurus.SabreCSG
 		[SerializeField]
 		protected CSGMode mode = CSGMode.Add;
 
-		[SerializeField,FormerlySerializedAs("isDetailBrush")]
-		protected bool isNoCSG;
-
 		// need this one
 		[SerializeField]
 		protected bool hasCollision = true;
@@ -132,18 +131,6 @@ namespace Sabresaurus.SabreCSG
 			get
 			{
 				return this.destroyed;
-			}
-		}
-
-		public bool IsNoCSG
-		{
-			get
-			{
-				return isNoCSG;
-			}
-			set 
-			{ 
-				isNoCSG = value; 
 			}
 		}
 
@@ -334,7 +321,10 @@ namespace Sabresaurus.SabreCSG
 
 		protected virtual void Update()
 		{
-			
+			// var sw = System.Diagnostics.Stopwatch.StartNew();
+			// Undo.RegisterFullObjectHierarchyUndo(Selection.activeTransform, "probe");
+			// Undo.FlushUndoRecordObjects();
+			// Debug.Log($"{sw.ElapsedMilliseconds} ms");
 		}
     }
 }

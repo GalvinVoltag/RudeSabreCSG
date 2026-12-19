@@ -155,10 +155,7 @@ namespace Sabresaurus.SabreCSG
             return IndexOfLargest(carvedAreas);
         }
 
-        private static bool CanBeCarved(Brush brush)
-        {
-            return brush != null && brush.Mode == CSGMode.Add && !brush.IsNoCSG;
-        }
+        private static bool CanBeCarved(Brush brush) => true;
 
         private static int IndexOfLargest(float[] values)
         {

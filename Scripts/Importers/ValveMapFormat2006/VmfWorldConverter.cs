@@ -200,7 +200,7 @@ namespace Sabresaurus.SabreCSG.Importers.ValveMapFormat2006
 
                         // detail brushes that do not affect the CSG world.
                         if (entity.ClassName == "func_detail")
-                            pr.IsNoCSG = true;
+                            pr.Mode = CSGMode.NoCSG;
                         // collision only brushes.
                         if (entity.ClassName == "func_vehicleclip")
                             pr.IsVisible = false;

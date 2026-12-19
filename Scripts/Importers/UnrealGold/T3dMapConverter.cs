@@ -112,11 +112,11 @@ namespace Sabresaurus.SabreCSG.Importers.UnrealGold
                         if ((flags & T3dBrushFlags.NonSolid) > 0)
                             brush.HasCollision = false;
                         if ((flags & T3dBrushFlags.SemiSolid) > 0)
-                            brush.IsNoCSG = true;
+                            brush.Mode = CSGMode.NoCSG;
                     }
                     // detect single polygons.
                     if (polygons.Length == 1)
-                        brush.IsNoCSG = true;
+                        brush.Mode = CSGMode.NoCSG;
                 }
 
                 // add all new brushes to a group.

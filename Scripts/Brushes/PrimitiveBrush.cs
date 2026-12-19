@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using SabreCSG.Modifiers;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace Sabresaurus.SabreCSG
 {
@@ -28,8 +29,8 @@ namespace Sabresaurus.SabreCSG
     [ExecuteInEditMode]
     public class PrimitiveBrush : Brush
     {
-        [SerializeField]
-        private Polygon[] polygons;
+        [FormerlySerializedAs("polygons")] [SerializeField]
+        public Polygon[] sourcePolygons;
 
         /// <summary>
         /// The prism side count.
@@ -120,11 +121,8 @@ namespace Sabresaurus.SabreCSG
         [SerializeField, HideInInspector]
         private PrimitiveBrushType brushType = PrimitiveBrushType.Cube;
 
-        [SerializeField, HideInInspector]
-        private bool tracked = false;
-
-        [SerializeField, HideInInspector]
-        private BrushOrder cachedBrushOrder = null;
+        // [SerializeField, HideInInspector]
+        // private BrushOrder cachedBrushOrder = null;
 
         [SerializeField]
         private BrushBase brushController = null;
@@ -139,6 +137,9 @@ namespace Sabresaurus.SabreCSG
 
         private int objectVersionUnserialized;
 
+        [SerializeReference]
+        public BrushShape shape;
+        
         public PrimitiveBrushType BrushType
         {
             get
@@ -397,7 +398,7 @@ namespace Sabresaurus.SabreCSG
         /// <param name="breakTypeRelation">If the brush type has changed set this to <c>true</c>. For example if you change a cuboid into a wedge, the brush type should no longer be Cube. See BreakTypeRelation() for more details</param>
         public void SetPolygons(Polygon[] polygons, bool breakTypeRelation = true)
         {
-            this.polygons = polygons;
+            this.sourcePolygons = polygons;
 
             Invalidate(true);
 
@@ -462,7 +463,7 @@ namespace Sabresaurus.SabreCSG
         {
             if (brushType == PrimitiveBrushType.Cube)
             {
-                polygons = BrushFactory.GenerateCube();
+                sourcePolygons = BrushFactory.GenerateCube();
             }
             else if (brushType == PrimitiveBrushType.Cylinder)
             {
@@ -470,7 +471,7 @@ namespace Sabresaurus.SabreCSG
                 {
                     cylinderSideCount = 3;
                 }
-                polygons = BrushFactory.GenerateCylinder(cylinderSideCount);
+                sourcePolygons = BrushFactory.GenerateCylinder(cylinderSideCount);
             }
             else if (brushType == PrimitiveBrushType.Sphere)
             {
@@ -479,7 +480,7 @@ namespace Sabresaurus.SabreCSG
                     sphereSideCount = 3;
                 }
                 // Lateral only goes halfway around the sphere (180 deg), longitudinal goes all the way (360 deg)
-                polygons = BrushFactory.GeneratePolarSphere(sphereSideCount, sphereSideCount * 2);
+                sourcePolygons = BrushFactory.GeneratePolarSphere(sphereSideCount, sphereSideCount * 2);
             }
             else if (brushType == PrimitiveBrushType.IcoSphere)
             {
@@ -492,7 +493,7 @@ namespace Sabresaurus.SabreCSG
                     icoSphereIterationCount = 2;
                 }
 
-                polygons = BrushFactory.GenerateIcoSphere(icoSphereIterationCount);
+                sourcePolygons = BrushFactory.GenerateIcoSphere(icoSphereIterationCount);
             }
             else if (brushType == PrimitiveBrushType.Prism)
             {
@@ -500,7 +501,7 @@ namespace Sabresaurus.SabreCSG
                 {
                     prismSideCount = 3;
                 }
-                polygons = BrushFactory.GeneratePrism(prismSideCount);
+                sourcePolygons = BrushFactory.GeneratePrism(prismSideCount);
             }
             else if (brushType == PrimitiveBrushType.Cone)
             {
@@ -508,7 +509,7 @@ namespace Sabresaurus.SabreCSG
                 {
                     coneSideCount = 3;
                 }
-                polygons = BrushFactory.GenerateCone(coneSideCount);
+                sourcePolygons = BrushFactory.GenerateCone(coneSideCount);
             }
             else if (brushType == PrimitiveBrushType.Capsule)
             {
@@ -520,7 +521,7 @@ namespace Sabresaurus.SabreCSG
                 {
                     capsuleSideCount = 3;
                 }
-                polygons = BrushFactory.GenerateCapsule(capsuleHeight, 0.5f, capsuleSideCount);
+                sourcePolygons = BrushFactory.GenerateCapsule(capsuleHeight, 0.5f, capsuleSideCount);
             }
             else if (brushType == Sabresaurus.SabreCSG.PrimitiveBrushType.Custom)
             {
@@ -562,7 +563,7 @@ namespace Sabresaurus.SabreCSG
             if (!isBrushConvex)
             {
                 SabreCSGResources.GetSelectedBrushMaterial().SetPass(0);
-                DrawPolygons(Color.red, polygons);
+                DrawPolygons(Color.red, sourcePolygons);
             }
         }
 
@@ -570,15 +571,15 @@ namespace Sabresaurus.SabreCSG
 
         public override Polygon[] GenerateTransformedPolygons()
         {
-            Polygon[] polygonsCopy = polygons.DeepCopy<Polygon>();
+            Polygon[] polygonsCopy = sourcePolygons.DeepCopy<Polygon>();
 
             Vector3 center = transform.position;
             Quaternion rotation = transform.rotation;
             Vector3 scale = transform.lossyScale;
 
-            for (int i = 0; i < polygons.Length; i++)
+            for (int i = 0; i < sourcePolygons.Length; i++)
             {
-                for (int j = 0; j < polygons[i].Vertices.Length; j++)
+                for (int j = 0; j < sourcePolygons[i].Vertices.Length; j++)
                 {
                     polygonsCopy[i].Vertices[j].Position = rotation * polygonsCopy[i].Vertices[j].Position.Multiply(scale) + center;
                     polygonsCopy[i].Vertices[j].Normal = rotation * polygonsCopy[i].Vertices[j].Normal;
@@ -617,7 +618,7 @@ namespace Sabresaurus.SabreCSG
                 List<Brush> brushes = GetCSGModel().GetBrushes();
 
                 // Tracked brushes at edit time can be added in any order, so sort them
-                IComparer<Brush> comparer = new BrushOrderComparer();
+                // IComparer<Brush> comparer = new BrushOrderComparer();
                 for (int i = 0; i < brushes.Count; i++)
                 {
                     if (brushes[i] == null)
@@ -627,12 +628,12 @@ namespace Sabresaurus.SabreCSG
                     }
                 }
 
-                for (int i = 0; i < brushes.Count; i++)
-                {
-                    brushes[i].UpdateCachedBrushOrder();
-                }
+                // for (int i = 0; i < brushes.Count; i++)
+                // {
+                //     brushes[i].UpdateCachedBrushOrder();
+                // }
 
-                brushes.Sort(comparer);
+                // brushes.Sort(comparer);
 
                 RecalculateIntersections(brushes, true);
             }
@@ -724,7 +725,7 @@ namespace Sabresaurus.SabreCSG
 
         private void EnsureWellFormed()
         {
-            if (polygons == null || polygons.Length == 0)
+            if (sourcePolygons == null || sourcePolygons.Length == 0)
             {
                 // Reset custom brushes back to a cube
                 if (brushType == PrimitiveBrushType.Custom)
@@ -772,47 +773,18 @@ namespace Sabresaurus.SabreCSG
                 {
                     if (intersectingVisualBrushes[i] != null)
                     {
-                        intersectingVisualBrushes[i].RecalculateIntersections();
+                        // intersectingVisualBrushes[i].RecalculateIntersections();
+                        intersectingVisualBrushes[i].RemoveIntersection(this);
                         intersectingVisualBrushes[i].BrushCache.SetUnbuilt();
                     }
                 }
             }
         }
 
-        private void UpdateTracking()
-        {
-            CSGModelBase parentCSGModel = GetCSGModel();
-
-            // Make sure the CSG Model knows about this brush. If they duplicated a brush in the hierarchy then this
-            // allows us to make sure the CSG Model knows about it
-            if (parentCSGModel != null)
-            {
-                // don't track brushes while a large scene update is going on.
-                // if (parentCsgModel.IsUpdating) return;
-
-                bool newBrush = parentCSGModel.TrackBrush(this);
-
-                if (newBrush)
-                {
-                    MeshFilter meshFilter = gameObject.AddOrGetComponent<MeshFilter>();
-
-                    meshFilter.sharedMesh = new Mesh();
-                    brushCache = new BrushCache();
-                    EnsureWellFormed();
-                    RecalculateBrushCache();
-                }
-                Invalidate(false);
-                tracked = true;
-            }
-            else
-            {
-                tracked = false;
-            }
-        }
-
         private void OnEnable()
         {
-            UpdateTracking();
+            RecalculateIntersections();
+            Invalidate(true);
         }
 
         // protected override void Update()
@@ -869,12 +841,12 @@ namespace Sabresaurus.SabreCSG
                 renderMesh = new Mesh();
             }
 
-            if (polygons != null)
+            if (sourcePolygons != null)
             {
                 // generate a mesh preview for the transparent brushes.
                 // we also displace the triangles along the normals slightly so we can overlay built geometry
                 // with semi-transparent geometry and avoid depth fighting.
-                BrushFactory.GenerateMeshFromPolygonsFast(polygons, ref renderMesh, mode == CSGMode.Add ? 0.001f : -0.001f);
+                BrushFactory.GenerateMeshFromPolygonsFast(sourcePolygons, ref renderMesh, mode == CSGMode.Add ? 0.001f : -0.001f);
             }
 
             if (mode == CSGMode.Subtract)
@@ -900,7 +872,7 @@ namespace Sabresaurus.SabreCSG
             {
                 material = SabreCSGResources.GetCollisionMaterial();
             }
-            else if (IsNoCSG)
+            else if (this.mode == CSGMode.NoCSG)
             {
                 material = SabreCSGResources.GetNoCSGMaterial();
             }
@@ -967,15 +939,15 @@ namespace Sabresaurus.SabreCSG
 
         public override Bounds GetBounds()
         {
-            if (polygons != null && polygons.Length > 0)
+            if (sourcePolygons != null && sourcePolygons.Length > 0)
             {
-                Bounds bounds = new Bounds(polygons[0].Vertices[0].Position, Vector3.zero);
+                Bounds bounds = new Bounds(sourcePolygons[0].Vertices[0].Position, Vector3.zero);
 
-                for (int i = 0; i < polygons.Length; i++)
+                for (int i = 0; i < sourcePolygons.Length; i++)
                 {
-                    for (int j = 0; j < polygons[i].Vertices.Length; j++)
+                    for (int j = 0; j < sourcePolygons[i].Vertices.Length; j++)
                     {
-                        bounds.Encapsulate(polygons[i].Vertices[j].Position);
+                        bounds.Encapsulate(sourcePolygons[i].Vertices[j].Position);
                     }
                 }
                 return bounds;
@@ -993,15 +965,15 @@ namespace Sabresaurus.SabreCSG
 
         public override Bounds GetBoundsTransformed()
         {
-            if (polygons.Length > 0)
+            if (sourcePolygons.Length > 0)
             {
-                Bounds bounds = new Bounds(transform.TransformPoint(polygons[0].Vertices[0].Position), Vector3.zero);
+                Bounds bounds = new Bounds(transform.TransformPoint(sourcePolygons[0].Vertices[0].Position), Vector3.zero);
 
-                for (int i = 0; i < polygons.Length; i++)
+                for (int i = 0; i < sourcePolygons.Length; i++)
                 {
-                    for (int j = 0; j < polygons[i].Vertices.Length; j++)
+                    for (int j = 0; j < sourcePolygons[i].Vertices.Length; j++)
                     {
-                        bounds.Encapsulate(transform.TransformPoint(polygons[i].Vertices[j].Position));
+                        bounds.Encapsulate(transform.TransformPoint(sourcePolygons[i].Vertices[j].Position));
                     }
                 }
                 return bounds;
@@ -1014,15 +986,15 @@ namespace Sabresaurus.SabreCSG
 
         public override Bounds GetBoundsLocalTo(Transform otherTransform)
         {
-            if (polygons.Length > 0)
+            if (sourcePolygons.Length > 0)
             {
-                Bounds bounds = new Bounds(otherTransform.InverseTransformPoint(transform.TransformPoint(polygons[0].Vertices[0].Position)), Vector3.zero);
+                Bounds bounds = new Bounds(otherTransform.InverseTransformPoint(transform.TransformPoint(sourcePolygons[0].Vertices[0].Position)), Vector3.zero);
 
-                for (int i = 0; i < polygons.Length; i++)
+                for (int i = 0; i < sourcePolygons.Length; i++)
                 {
-                    for (int j = 0; j < polygons[i].Vertices.Length; j++)
+                    for (int j = 0; j < sourcePolygons[i].Vertices.Length; j++)
                     {
-                        bounds.Encapsulate(otherTransform.InverseTransformPoint(transform.TransformPoint(polygons[i].Vertices[j].Position)));
+                        bounds.Encapsulate(otherTransform.InverseTransformPoint(transform.TransformPoint(sourcePolygons[i].Vertices[j].Position)));
                     }
                 }
                 return bounds;
@@ -1038,14 +1010,14 @@ namespace Sabresaurus.SabreCSG
             // Transform the world axis direction to local
             Vector3 localAxis = transform.InverseTransformDirection(worldAxis);
 
-            float minDot = Vector3.Dot(polygons[0].Vertices[0].Position, localAxis);
+            float minDot = Vector3.Dot(sourcePolygons[0].Vertices[0].Position, localAxis);
             float maxDot = minDot;
 
-            for (int i = 0; i < polygons.Length; i++)
+            for (int i = 0; i < sourcePolygons.Length; i++)
             {
-                for (int j = 0; j < polygons[i].Vertices.Length; j++)
+                for (int j = 0; j < sourcePolygons[i].Vertices.Length; j++)
                 {
-                    float dot = Vector3.Dot(polygons[i].Vertices[j].Position, localAxis);
+                    float dot = Vector3.Dot(sourcePolygons[i].Vertices[j].Position, localAxis);
                     minDot = Mathf.Min(dot, minDot);
                     maxDot = Mathf.Max(dot, maxDot);
                 }
@@ -1056,28 +1028,28 @@ namespace Sabresaurus.SabreCSG
 
         public override int[] GetPolygonIDs()
         {
-            int[] ids = new int[polygons.Length];
-            for (int i = 0; i < polygons.Length; i++)
+            int[] ids = new int[sourcePolygons.Length];
+            for (int i = 0; i < sourcePolygons.Length; i++)
             {
-                ids[i] = polygons[i].UniqueIndex;
+                ids[i] = sourcePolygons[i].UniqueIndex;
             }
             return ids;
         }
 
         public override Polygon[] GetPolygons()
         {
-            return polygons;
+            return sourcePolygons;
         }
 
         public override int AssignUniqueIDs(int startingIndex)
         {
-            for (int i = 0; i < polygons.Length; i++)
+            for (int i = 0; i < sourcePolygons.Length; i++)
             {
                 int uniqueIndex = startingIndex + i;
-                polygons[i].UniqueIndex = uniqueIndex;
+                sourcePolygons[i].UniqueIndex = uniqueIndex;
             }
 
-            int assignedCount = polygons.Length;
+            int assignedCount = sourcePolygons.Length;
 
             return assignedCount;
         }
@@ -1089,11 +1061,11 @@ namespace Sabresaurus.SabreCSG
         {
             Vector3 delta = GetBounds().center;
 
-            for (int i = 0; i < polygons.Length; i++)
+            for (int i = 0; i < sourcePolygons.Length; i++)
             {
-                for (int j = 0; j < polygons[i].Vertices.Length; j++)
+                for (int j = 0; j < sourcePolygons[i].Vertices.Length; j++)
                 {
-                    polygons[i].Vertices[j].Position -= delta;
+                    sourcePolygons[i].Vertices[j].Position -= delta;
                 }
             }
 
@@ -1156,42 +1128,42 @@ namespace Sabresaurus.SabreCSG
             }
         }
 
-        public override void UpdateCachedBrushOrder()
-        {
-            Transform csgModelTransform = GetCSGModel().transform;
-
-            List<int> reversePositions = new List<int>();
-
-            Transform traversedTransform = transform;
-
-            reversePositions.Add(traversedTransform.GetSiblingIndex());
-
-            while (traversedTransform.parent != null && traversedTransform.parent != csgModelTransform)
-            {
-                traversedTransform = traversedTransform.parent;
-                reversePositions.Add(traversedTransform.GetSiblingIndex());
-            }
-
-            BrushOrder brushOrder = new BrushOrder();
-            int count = reversePositions.Count;
-            brushOrder.Position = new int[count];
-            for (int i = 0; i < count; i++)
-            {
-                brushOrder.Position[i] = reversePositions[count - 1 - i];
-            }
-
-            cachedBrushOrder = brushOrder;
-        }
-
-        public override BrushOrder GetBrushOrder()
-        {
-            if (cachedBrushOrder == null)
-            {
-                UpdateCachedBrushOrder();
-            }
-
-            return cachedBrushOrder;
-        }
+        // public override void UpdateCachedBrushOrder()
+        // {
+        //     Transform csgModelTransform = GetCSGModel().transform;
+        //
+        //     List<int> reversePositions = new List<int>();
+        //
+        //     Transform traversedTransform = transform;
+        //
+        //     reversePositions.Add(traversedTransform.GetSiblingIndex());
+        //
+        //     while (traversedTransform.parent != null && traversedTransform.parent != csgModelTransform)
+        //     {
+        //         traversedTransform = traversedTransform.parent;
+        //         reversePositions.Add(traversedTransform.GetSiblingIndex());
+        //     }
+        //
+        //     BrushOrder brushOrder = new BrushOrder();
+        //     int count = reversePositions.Count;
+        //     brushOrder.Position = new int[count];
+        //     for (int i = 0; i < count; i++)
+        //     {
+        //         brushOrder.Position[i] = reversePositions[count - 1 - i];
+        //     }
+        //
+        //     cachedBrushOrder = brushOrder;
+        // }
+        //
+        // public override BrushOrder GetBrushOrder()
+        // {
+        //     if (cachedBrushOrder == null)
+        //     {
+        //         UpdateCachedBrushOrder();
+        //     }
+        //
+        //     return cachedBrushOrder;
+        // }
 
 #if (UNITY_5_0 || UNITY_5_1)
 		void OnDrawGizmosSelected()

@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 
+using System;
 using UnityEngine;
 using UnityEditor;
 using System.Linq;
@@ -7,6 +8,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using Debug = UnityEngine.Debug;
+using Object = UnityEngine.Object;
 
 namespace Sabresaurus.SabreCSG
 {
@@ -100,12 +102,7 @@ namespace Sabresaurus.SabreCSG
             new ResizeHandlePair(new Vector3(0,0,1)),
         };
 
-		private string[] brushModeSettings = new string[] {
-			"Add",
-			"Subtract",
-			"Volume",
-			"NoCSG"
-		};
+        private string[] brushModeSettings => Enum.GetNames(typeof(CSGMode));
 
         Rect brushMenuRect;
 
@@ -1342,69 +1339,50 @@ namespace Sabresaurus.SabreCSG
                 return;
 
             GUILayout.BeginHorizontal();
-			GUILayout.Label("Brush Settings", EditorStyles.boldLabel);
-			GUILayout.FlexibleSpace();
+			    GUILayout.Label("Brush Settings", EditorStyles.boldLabel);
+			    GUILayout.FlexibleSpace();
 			GUILayout.EndHorizontal();
+            
 			GUILayout.BeginHorizontal();
 
-			EditorGUIUtility.labelWidth = 58f;
+			    EditorGUIUtility.labelWidth = 58f;
 
-			GUILayout.Label ("Mode", EditorStyles.label);
+			    GUILayout.Label ("Mode", EditorStyles.label);
 
-			GUILayout.FlexibleSpace();
+			    GUILayout.FlexibleSpace();
 
-			string currentBrushMode = "";
+			    string currentBrushMode = "";
 
-			if (primaryTargetBrush.IsNoCSG) {
-				currentBrushMode = "NoCSG";
-			} else {
+			    
 				currentBrushMode = primaryTargetBrush.Mode.ToString();
-			}
-			int currentModeIndex = System.Array.IndexOf(brushModeSettings, currentBrushMode);
+            
+			    int currentModeIndex = System.Array.IndexOf(brushModeSettings, currentBrushMode);
+                int newindex = EditorGUILayout.Popup("", currentModeIndex, Enum.GetNames(typeof(CSGMode)),
+                    GUILayout.Width(60));
+			    string brushMode = brushModeSettings[newindex]; 
+                
+			    if(brushMode != currentBrushMode)
+			    {
+				    bool anyChanged = false;
 
-			string brushMode = brushModeSettings[EditorGUILayout.Popup("", currentModeIndex, brushModeSettings, GUILayout.Width(60))]; 
-			if(brushMode != currentBrushMode)
-			{
-				bool anyChanged = false;
+				    foreach (BrushBase brush in targetBrushBases) 
+				    {
+					    Undo.RecordObject(brush, "Change Brush To " + brushMode);
 
-				foreach (BrushBase brush in targetBrushBases) 
-				{
-					Undo.RecordObject(brush, "Change Brush To " + brushMode);
+                        brush.Mode = (CSGMode)newindex;
+					    anyChanged = true;
+				    }
+				    if(anyChanged)
+				    {
+					    // Need to update the icon for the csg mode in the hierarchy
+					    EditorApplication.RepaintHierarchyWindow();
 
-					switch (brushMode) {
-						case "Add":
-							brush.Mode = CSGMode.Add;
-							brush.IsNoCSG = false;
-							break;
-						case "Subtract":
-							brush.Mode = CSGMode.Subtract;
-							brush.IsNoCSG = false;
-							break;
-						case "Volume":
-							brush.Mode = CSGMode.Volume;
-							brush.IsNoCSG = false;
-							break;
-						case "NoCSG":
-							// Volume overrides NoCSG, so it must be changed if you select NoCSG
-							if (brush.Mode == CSGMode.Volume) { 
-								brush.Mode = CSGMode.Add;
-							}
-							brush.IsNoCSG = true;
-							break;
-					}
-					anyChanged = true;
-				}
-				if(anyChanged)
-				{
-					// Need to update the icon for the csg mode in the hierarchy
-					EditorApplication.RepaintHierarchyWindow();
-
-					foreach (BrushBase b in targetBrushBases) 
-					{
-						b.Invalidate(true);
-					}
-				}
-			}
+					    foreach (BrushBase b in targetBrushBases) 
+					    {
+						    b.Invalidate(true);
+					    }
+				    }
+			    }
 
 			GUILayout.EndHorizontal();
 
@@ -1412,14 +1390,7 @@ namespace Sabresaurus.SabreCSG
 			bool hasCollision = (collisionStates.Length == 1) ? collisionStates[0] : false;
 
 			// TODO: If the brushes are all volumes, the collision and visible checkboxes should be disabled
-
-			// bool allVolumes = true;
-			// foreach (BrushBase brush in selectedBrushes) 
-			// {
-			// 	if (brush.Mode != CSGMode.Volume) {
-			// 		allVolumes = false;
-			// 	}
-			// }
+            // todo: understand what the fuck this means  ^^^^
 
 			bool newHasCollision = EditorGUILayout.Toggle("Collision", hasCollision);
 

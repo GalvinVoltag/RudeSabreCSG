@@ -10,61 +10,61 @@ using UnityEngine.Serialization;
 
 namespace Sabresaurus.SabreCSG
 {
-	[Serializable]
-	public class BrushOrder : IComparable
-	{
-		public int[] Position;
-
-		public override string ToString ()
-		{
-			StringBuilder builder = new StringBuilder();
-			for (int i = 0; i < Position.Length; i++) 
-			{
-				builder.Append(Position[i]);
-				if(i < Position.Length - 1)
-				{
-					builder.Append(", ");
-				}
-			}
-			return builder.ToString();
-		}
-
-		public int CompareTo(object other)
-		{
-			// If LHS of compare to is bigger than RHS then return 1
-			// If RHS of compare to is bigger than LHS then return -1
-			// If LHS of compare to is the same as RHS then return 0
-
-			BrushOrder otherBrushOrder = (BrushOrder)other;
-
-			int biggestLength = Position.Length;
-			if(otherBrushOrder.Position.Length > biggestLength)
-			{
-				biggestLength = otherBrushOrder.Position.Length;
-			}
-
-			for (int i = 0; i < biggestLength; i++) 
-			{
-				if(i > Position.Length-1)
-				{
-					return -1;
-				}
-				else if(i > otherBrushOrder.Position.Length-1)
-				{
-					return 1;
-				}
-				else if(Position[i] > otherBrushOrder.Position[i])
-				{
-					return 1;
-				}
-				else if(Position[i] < otherBrushOrder.Position[i])
-				{
-					return -1;
-				}
-			}
-			return 0;
-		}
-	}
+	// [Serializable]
+	// public class BrushOrder : IComparable
+	// {
+	// 	public int[] Position;
+	//
+	// 	public override string ToString ()
+	// 	{
+	// 		StringBuilder builder = new StringBuilder();
+	// 		for (int i = 0; i < Position.Length; i++) 
+	// 		{
+	// 			builder.Append(Position[i]);
+	// 			if(i < Position.Length - 1)
+	// 			{
+	// 				builder.Append(", ");
+	// 			}
+	// 		}
+	// 		return builder.ToString();
+	// 	}
+	//
+	// 	public int CompareTo(object other)
+	// 	{
+	// 		// If LHS of compare to is bigger than RHS then return 1
+	// 		// If RHS of compare to is bigger than LHS then return -1
+	// 		// If LHS of compare to is the same as RHS then return 0
+	//
+	// 		BrushOrder otherBrushOrder = (BrushOrder)other;
+	//
+	// 		int biggestLength = Position.Length;
+	// 		if(otherBrushOrder.Position.Length > biggestLength)
+	// 		{
+	// 			biggestLength = otherBrushOrder.Position.Length;
+	// 		}
+	//
+	// 		for (int i = 0; i < biggestLength; i++) 
+	// 		{
+	// 			if(i > Position.Length-1)
+	// 			{
+	// 				return -1;
+	// 			}
+	// 			else if(i > otherBrushOrder.Position.Length-1)
+	// 			{
+	// 				return 1;
+	// 			}
+	// 			else if(Position[i] > otherBrushOrder.Position[i])
+	// 			{
+	// 				return 1;
+	// 			}
+	// 			else if(Position[i] < otherBrushOrder.Position[i])
+	// 			{
+	// 				return -1;
+	// 			}
+	// 		}
+	// 		return 0;
+	// 	}
+	// }
 	
 	/// <summary>
 	/// Class that is used to define a brush that owns one cache.
@@ -115,10 +115,33 @@ namespace Sabresaurus.SabreCSG
 
 		public abstract void PrepareToBuild(List<Brush> brushes, bool forceRebuild);
 
+		internal void RemoveIntersection(Brush brush)
+		{
+			foreach (BrushCache selfCache in caches)
+			{
+				selfCache.IntersectingVisualBrushes.Remove(brush);
+				foreach (BrushCache cache in brush.caches)
+				{
+					selfCache.IntersectingVisualBrushCaches.Remove(cache);
+				}
+			}
+		}
+		internal void AddIntersection(Brush brush)
+		{
+			foreach (BrushCache selfCache in caches)
+			{
+				selfCache.IntersectingVisualBrushes.Add(brush);
+				foreach (BrushCache cache in brush.caches)
+				{
+					selfCache.IntersectingVisualBrushCaches.Add(cache);
+				}
+			}
+		}
+		
 		protected static List<Brush> CalculateIntersectingBrushes(Brush sourceBrush, List<Brush> brushes)
 		{	
 			// If the brush is not CSG it can't intersect any brushes!
-			if(sourceBrush.IsNoCSG || sourceBrush.Mode == CSGMode.Volume)
+			if(sourceBrush.Mode is CSGMode.NoCSG or CSGMode.Volume)
 			{
 				return new List<Brush>();
 			}
@@ -158,7 +181,7 @@ namespace Sabresaurus.SabreCSG
 				if(!Brush.IsInvalidForBuild(brushes[i]))
 				{
 					// Skip any brushes not suitable for the pass
-					if(brushes[i].isNoCSG || brushes[i].mode == CSGMode.Volume)
+					if(brushes[i].mode == CSGMode.NoCSG || brushes[i].mode == CSGMode.Volume)
 					{
 						// NoCSG and volume brushes skip the CSG calcs
 						continue;
@@ -195,7 +218,7 @@ namespace Sabresaurus.SabreCSG
 				if(!Brush.IsInvalidForBuild(brushes[i]))
 				{
 					// Skip any brushes not suitable for the pass
-					if(brushes[i].isNoCSG || brushes[i].mode == CSGMode.Volume)
+					if(brushes[i].mode == CSGMode.NoCSG || brushes[i].mode == CSGMode.Volume)
 					{
 						// NoCSG and volume brushes skip the CSG calcs
 						continue;
@@ -251,16 +274,16 @@ namespace Sabresaurus.SabreCSG
 			}
 		}
 
-		public abstract BrushOrder GetBrushOrder();
-		public abstract void UpdateCachedBrushOrder();
+		// public abstract BrushOrder GetBrushOrder();
+		// public abstract void UpdateCachedBrushOrder();
 
-		public class BrushOrderComparer : IComparer<Brush>
-		{
-			public int Compare(Brush x, Brush y)
-			{
-				return x.GetBrushOrder().CompareTo(y.GetBrushOrder());
-			}
-		}
+		// public class BrushOrderComparer : IComparer<Brush>
+		// {
+		// 	public int Compare(Brush x, Brush y)
+		// 	{
+		// 		return x.GetBrushOrder().CompareTo(y.GetBrushOrder());
+		// 	}
+		// }
 	}
 }
 

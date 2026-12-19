@@ -149,25 +149,12 @@ namespace Sabresaurus.SabreCSG.ShapeEditor
             ////////////////////////////////////////////////////////////////////
             Bounds csgBounds = new Bounds();
 
-            // force nocsg when creating a flat polygon sheet as sabrecsg doesn't support it.
-            if (extrudeMode == ExtrudeMode.CreatePolygon)
-                this.IsNoCSG = true;
-
-            // force nocsg when revolving with a sloped spiral as there are non-planar polygons.
-            if (extrudeMode == ExtrudeMode.RevolveShape && project.revolveSpiralSloped && project.globalPivot.position.y != 0)
-                this.IsNoCSG = true;
-
-            // force nocsg when using concave brushes as sabrecsg doesn't support it.
-            if (!project.convexBrushes)
-                this.IsNoCSG = true;
-
             // nothing to do except copy csg information to our child brushes.
             if (!isDirty)
             {
                 for (int i = 0; i < (project.convexBrushes ? desiredBrushCount : 1); i++)
                 {
                     generatedBrushes[i].Mode = this.Mode;
-                    generatedBrushes[i].IsNoCSG = this.IsNoCSG;
                     generatedBrushes[i].IsVisible = this.IsVisible;
                     generatedBrushes[i].HasCollision = this.HasCollision;
                     generatedBrushes[i].Invalidate(true);
@@ -200,7 +187,6 @@ namespace Sabresaurus.SabreCSG.ShapeEditor
             {
                 // copy our csg information to our child brushes.
                 generatedBrushes[project.convexBrushes ? i : 0].Mode = this.Mode;
-                generatedBrushes[project.convexBrushes ? i : 0].IsNoCSG = this.IsNoCSG;
                 generatedBrushes[project.convexBrushes ? i : 0].IsVisible = this.IsVisible;
                 generatedBrushes[project.convexBrushes ? i : 0].HasCollision = this.HasCollision;
 

@@ -200,8 +200,11 @@ namespace Sabresaurus.SabreCSG
             this.userExcludeFromFinal = userExcludeFromFinal;
 
             // calculate the cached plane.
-            if (vertices.Length > 2)
-                CalculatePlane();
+            if (vertices.Length <= 2) return;
+            
+            CalculatePlane();
+            if (vertices[0].Normal == Vector3.zero)
+                ResetVertexNormals();
         }
 
         /// <summary>

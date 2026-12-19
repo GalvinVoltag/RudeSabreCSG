@@ -329,6 +329,7 @@ namespace Sabresaurus.SabreCSG
 		public void SetUnbuilt()
 		{
 			built = false;
+			shouldBuildVisual = true;
 		}
 
 		public void SetBuilt()
