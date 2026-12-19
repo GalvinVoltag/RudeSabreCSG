@@ -1339,7 +1339,7 @@ namespace Sabresaurus.SabreCSG
             rebuildRequested = true;
         }
 
-        private DateTime lastRebuild;
+        // private DateTime lastRebuild;
 
         private void OnEditorUpdate()
         {
@@ -1364,10 +1364,10 @@ namespace Sabresaurus.SabreCSG
                     rebuildRequested = false;
 
                     // todo: make this into a setting later
-                    if (DateTime.Now.Millisecond <= lastRebuild.Millisecond + 25)
+                    // if (DateTime.Now.Millisecond <= lastRebuild.Millisecond + 25)
                     {
                         Build(false, false);
-                        lastRebuild = DateTime.Now;
+                        // lastRebuild = DateTime.Now;
                     }
                 }
 
