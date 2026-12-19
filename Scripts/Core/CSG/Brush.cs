@@ -166,15 +166,24 @@ namespace Sabresaurus.SabreCSG
 			{
 				if(brushes[i] != null)
 				{
-					BrushCache brushCache = brushes[i].BrushCache;
-					if(brushCache == sourceCache) 
+					if (brushes[i].brushCache == sourceCache)
+						continue;
+					if(brushes[i].mode == CSGMode.NoCSG || brushes[i].mode == CSGMode.Volume)
 					{
-						thisIndex = i;
-						break;
+						// NoCSG and volume brushes skip the CSG calcs
+						continue;
+					}
+
+					BrushCache brushCache = brushes[i].BrushCache;
+					if (brushCache.Bounds.IntersectsApproximate(targetBounds))
+					{
+						intersectingBrushes.Add(brushes[i]);
 					}
 				}
 			}
 
+			return intersectingBrushes;
+			
 			// Go through the brushes before this one
 			for (int i = thisIndex-1; i >= 0; i--) 
 			{
@@ -190,20 +199,21 @@ namespace Sabresaurus.SabreCSG
 					BrushCache brushCache = brushes[i].BrushCache;
 					if(brushCache.Bounds.IntersectsApproximate(targetBounds))
 					{
-						if(GeometryHelper.PolyhedraIntersect(brushCache.Polygons, targetPolygons))
-						{
-							intersectingBrushes.Add(brushes[i]);
-
-							// If the brush is contained entirely by a previous subtraction then it's impossible
-							// to intersect with any brushes before that subtraction
-							if(brushCache.Mode == CSGMode.Subtract)
-							{
-								if(GeometryHelper.PolyhedronContainsPolyhedron(brushCache.Polygons, targetPolygons))
-								{
-									break;
-								}
-							}
-						}
+						intersectingBrushes.Add(brushes[i]);
+						// if(GeometryHelper.PolyhedraIntersect(brushCache.Polygons, targetPolygons))
+						// {
+						// 	intersectingBrushes.Add(brushes[i]);
+						//
+						// 	// If the brush is contained entirely by a previous subtraction then it's impossible
+						// 	// to intersect with any brushes before that subtraction
+						// 	if(brushCache.Mode == CSGMode.Subtract)
+						// 	{
+						// 		if(GeometryHelper.PolyhedronContainsPolyhedron(brushCache.Polygons, targetPolygons))
+						// 		{
+						// 			break;
+						// 		}
+						// 	}
+						// }
 					}
 				}
 			}

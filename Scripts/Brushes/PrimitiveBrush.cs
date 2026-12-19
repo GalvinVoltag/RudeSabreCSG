@@ -260,22 +260,31 @@ namespace Sabresaurus.SabreCSG
 			    foreach (var intersectingCache in cache.IntersectingVisualBrushCaches)
 			    {
 				    // CrossMatch<Polygon, Polygon> intersectors = new CrossMatch<Polygon, Polygon>(intersectingCache.Polygons, builtPolygons);
-				    
+
+                    int splitCount = 0;
+                    
 				    if (intersectingCache.Mode == CSGMode.Subtract && intersectingCache.index < cache.index)
 					    continue;
 
 				    // subtractive brush should always start from source polygons... maybe?
 				    // intersecting two brushes remove all faces in subtractive brushes.
-                    // also 999 cap for safety during coding. Unity likes to compile whenever
-                    // I unfocus Rider, and it drives me insane. So unfinished code can cause
-                    // infinite loops.
-				    for (int i=0; i < generatedPolygons.Count && i < 999; i++)
+				    for (int i=0; i < generatedPolygons.Count; i++)
 				    {
+                        if (splitCount++ > 60480)
+                        {
+                            Debug.LogError("Reached split limit", this);
+                            break;
+                        }
 					    Polygon polygon = generatedPolygons[i];
                         
-                        // infinite loop protection here too.
-					    for (int j=0; j < intersectingCache.Polygons.Length && j < 999; j++)
+					    for (int j=0; j < intersectingCache.Polygons.Length; j++)
                         {
+                            if (splitCount++ > 60480)
+                            {
+                                Debug.LogError("Reached split limit", this);
+                                break;
+                            }
+                            
                             if (i < 0 || i >= generatedPolygons.Count)
                                 continue;
                             
@@ -283,8 +292,7 @@ namespace Sabresaurus.SabreCSG
                             
 						    Polygon.PolygonPlaneRelation test =
 							    Polygon.TestPolygonAgainstPlane(
-                                    intersectingPolygon, polygon.Plane, 
-                                    (cache.index < intersectingCache.index));
+                                    intersectingPolygon, polygon.Plane, false);
 
                             // hole in coplanar faces place
                             if (test == Polygon.PolygonPlaneRelation.Coplanar)
