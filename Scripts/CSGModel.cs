@@ -1339,6 +1339,8 @@ namespace Sabresaurus.SabreCSG
             rebuildRequested = true;
         }
 
+        private DateTime lastRebuild;
+
         private void OnEditorUpdate()
         {
             if (deferredSelection != null)
@@ -1361,9 +1363,11 @@ namespace Sabresaurus.SabreCSG
                 {
                     rebuildRequested = false;
 
-                    //					if(frameIndex % 30 == 0)
+                    // todo: make this into a setting later
+                    if (DateTime.Now.Millisecond <= lastRebuild.Millisecond + 25)
                     {
                         Build(false, false);
+                        lastRebuild = DateTime.Now;
                     }
                 }
 

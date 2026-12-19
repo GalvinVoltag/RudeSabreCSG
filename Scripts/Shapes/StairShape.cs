@@ -14,9 +14,7 @@ namespace Sabresaurus.SabreCSG
 
         public override string IconPath => "Gizmos/ButtonStairs.png";
 
-        public override Polygon[] GetSourcePolygons(Brush brush) => GenerateStair(steps, UVSize);
-        
-        public static Polygon[] GenerateStair(int steps, float UVSize)
+        public override Polygon[] GetSourcePolygons(Brush brush)
         {
             Polygon[] generatedPolygons = new Polygon[4 * steps + 2];
 

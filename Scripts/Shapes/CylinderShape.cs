@@ -23,7 +23,7 @@ namespace Sabresaurus.SabreCSG
             {
                 Undo.RecordObject(primitive, "Change Cylinder Side Count");
                 Bounds localBounds = brush.GetBounds();
-                primitive.sourcePolygons =  BrushFactory.GenerateCylinder(sides);
+                primitive.sourcePolygons = GetSourcePolygons(brush);
 
                 if (localBounds.size != new Vector3(2, 2, 2))
                 {
