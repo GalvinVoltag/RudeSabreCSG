@@ -17,6 +17,9 @@ namespace Sabresaurus.SabreCSG
         [SerializeField]
         protected Bounds localBounds = new Bounds(Vector3.zero, new Vector3(2, 2, 2));
 
+        /// <summary>
+        /// A list of direct child brushes of this group
+        /// </summary>
         protected BrushBase[] children = {};
 
         public void RefreshChildren()
@@ -63,6 +66,22 @@ namespace Sabresaurus.SabreCSG
             }
             if (!changed) return generatedPolygons;
             return ApplyModifiers(generatedPolygons);
+        }
+
+        public override GameObject BuildCollision()
+        {
+            GameObject result = new GameObject();
+            
+            foreach (var child in children)
+            {
+                GameObject col = child.BuildCollision();
+                col.transform.position = child.gameObject.transform.position;
+                col.transform.rotation = child.gameObject.transform.rotation;
+                col.transform.localScale = child.gameObject.transform.localScale;
+                col.transform.SetParent(result.transform, true);
+            }
+
+            return result;
         }
 
         public BrushCache[] GetCaches()

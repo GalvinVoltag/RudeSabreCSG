@@ -81,6 +81,22 @@ namespace Sabresaurus.SabreCSG
             return generatedPolygons;
         }
 
+        public override Vector3[][] GetCollisionVertices(Brush brush)
+        {
+            return new Vector3[][]
+            {
+                new []
+                {
+                    new Vector3(-1, -1, -1),
+                    new Vector3(-1, -1,  1),
+                    new Vector3( 1, -1, -1),
+                    new Vector3( 1, -1,  1),
+                    new Vector3( 1,  1, -1),
+                    new Vector3( 1,  1,  1),
+                }
+            };
+        }
+
         public override void DrawSettings(Brush brush)
         {
             int oldSteps = steps;

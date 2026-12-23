@@ -259,14 +259,214 @@ namespace Sabresaurus.SabreCSG
             }
         }
 
+        private int brushesBuilt = 0;
+        private DateTime buildStartTime;
+        
+        private static Transform _meshGroup;
+        public Transform meshGroup
+        {
+            get
+            {
+                if (_meshGroup != null) return _meshGroup;
+                
+                _meshGroup = transform.Find("MeshGroup");
+                if (_meshGroup != null) return _meshGroup;
+                
+                _meshGroup = new GameObject("MeshGroup").transform;
+                _meshGroup.parent = transform;
+                return _meshGroup;
+            }
+        }
+        
+        private static Transform _collisionGroup;
+        public Transform collisionGroup
+        {
+            get
+            {
+                if (_collisionGroup != null) return _collisionGroup;
+                
+                _collisionGroup = transform.Find("CollisionGroup");
+                if (_collisionGroup != null) return _collisionGroup;
+                
+                _collisionGroup = new GameObject("CollisionGroup").transform;
+                _collisionGroup.parent = transform;
+                return _collisionGroup;
+            }
+        }
+        
         public override void Build(bool forceRebuild, bool buildInBackground)
         {
             // Build can take place if meshes are not saved to the DB, or if the scene is saved
-            if (!buildSettings.SaveMeshesAsAssets || EnsureUntitledSceneHasBeenSaved("Scene must be saved for SaveMeshesAsAssets to work"))
+            if (buildSettings.SaveMeshesAsAssets &&
+                !EnsureUntitledSceneHasBeenSaved("Scene must be saved for SaveMeshesAsAssets to work")) 
+                return;
+            
+            
+            if(forceRebuild)
+            {				
+                // buildContext.ClearAll();
+                foreach (MeshFilter filter in meshGroup.GetComponentsInChildren<MeshFilter>())
+                    DestroyImmediate(filter.sharedMesh);
+                meshGroup.DestroyChildrenImmediate();
+            }
+
+            buildStartTime = DateTime.Now;
+
+            int brushesToBuild = 0;
+            brushesBuilt = 0;
+            
+            int totalPolygons = 0;
+            int polygonUniqueID = 0;
+            for (int i = 0; i < brushes.Count; i++) 
             {
-                base.Build(forceRebuild, buildInBackground);
+                totalPolygons += brushes[i].BrushCache.Polygons.Length; // add to polygon count
+                brushes[i].BrushCache.index = i; // set brush index
+                polygonUniqueID += brushes[i].AssignUniqueIDs(polygonUniqueID); // set unique indexes
+            }
+
+            // can be multithreaded with Multithreaded.For idk
+            foreach (Transform child in transform)
+            {
+                BrushBase brush = child.GetComponent<BrushBase>();
+                if (brush == null) continue;
+				
+                if (brush.caches == null)
+                {
+                    Debug.LogWarning("skipping brush", brush);
+                    continue;
+                }
+				
+                if (forceRebuild)
+                    foreach (var cache in brush.caches)
+                        cache.shouldBuildVisual = true; 
+                List<Polygon> builtPolygons = brush.Build(out bool changed);
+
+                if (!changed)
+                {
+                    if (brush.builtMesh != null)
+                    {
+                        brush.builtMesh.transform.localPosition = brush.transform.localPosition;
+                        brush.builtMesh.transform.localRotation = brush.transform.localRotation;
+                        brush.builtMesh.transform.localScale = brush.transform.localScale;
+                    }
+                    continue;
+                }
+				
+                brushesBuilt++;
+                
+
+                // Todo: below here is unity-excessive, which can't be included in multithreaded loop
+
+                if (buildSettings.GenerateCollision)
+                {
+                    GameObject collision = brush.BuildCollision();
+                    collision.transform.position = brush.transform.position;
+                    collision.transform.rotation = brush.transform.rotation;
+                    collision.transform.localScale = brush.transform.localScale;
+                    collision.transform.SetParent(collisionGroup, true);
+                }
+                
+                if (builtPolygons.Count == 0)
+                {
+                    brush.DestroyBuiltMesh();
+                    continue;
+                }
+            
+                GameObject builtMesh = BuildMeshFromPolygons(brush, builtPolygons);
+                builtMesh.transform.SetParent(meshGroup, false);
+                builtMesh.transform.localPosition = brush.transform.localPosition;
+                builtMesh.transform.localRotation = brush.transform.localRotation;
+                builtMesh.transform.localScale = brush.transform.localScale;
+                if (brush.builtMesh != null)
+                {
+                    Destroy(brush.builtMesh.GetComponent<MeshFilter>().sharedMesh);
+                    Destroy(brush.builtMesh.gameObject);
+                }
+                brush.builtMesh = builtMesh.transform;
             }
         }
+        
+        internal GameObject BuildMeshFromPolygons(BrushBase brush, List<Polygon> polygons)
+		{
+		    // 1. Bucket by material, first-seen order so output is stable
+		    List<Material> materials = new List<Material>();
+		    List<List<Polygon>> buckets = new List<List<Polygon>>();
+		    Dictionary<Material, int> lookup = new Dictionary<Material, int>();
+
+		    foreach (var polygon in polygons)
+            {
+                Material material = polygon.Material;
+                if (material == null) material = buildSettings.DefaultVisualMaterial;
+
+                if (!lookup.TryGetValue(material, out int bucket))
+                {
+                    bucket = materials.Count;
+                    lookup.Add(material, bucket);
+                    materials.Add(material);
+                    buckets.Add(new List<Polygon>());
+                }
+                buckets[bucket].Add(polygon);
+            }
+
+		    if (materials.Count == 0) return null;   // subtractives, fully carved brushes
+
+		    bool individualVertices = buildSettings.GenerateLightmapUVs;
+
+		    List<Vector3> positions = new List<Vector3>();
+		    List<Vector3> normals = new List<Vector3>();
+		    List<Vector2> uvs = new List<Vector2>();
+		    List<Color32> colors = new List<Color32>();
+		    List<int[]> submeshes = new List<int[]>(materials.Count);
+
+		    foreach (var bucket in buckets)
+		    {
+			    MeshGroupManager.TriangulatePolygons(individualVertices, bucket, out int[] t, out Vector3[] p, out Vector3[] n, out Vector2[] u, out Color32[] c);
+
+			    int vertexOffset = positions.Count;
+			    foreach (var v in p)
+				    positions.Add(brush.transform.InverseTransformPoint(v));
+			    foreach (var nor in n)
+				    normals.Add(brush.transform.InverseTransformDirection(nor)); 
+			    uvs.AddRange(u); colors.AddRange(c);
+
+			    for (int j = 0; j < t.Length; j++) t[j] += vertexOffset;
+			    submeshes.Add(t);
+		    }
+
+		    Mesh mesh = new Mesh();
+		    if (positions.Count > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+
+		    mesh.SetVertices(positions);
+		    mesh.SetNormals(normals);
+		    mesh.SetUVs(0, uvs);
+		    mesh.SetColors(colors);
+
+		    mesh.subMeshCount = submeshes.Count;
+		    for (int i = 0; i < submeshes.Count; i++) mesh.SetTriangles(submeshes[i], i, true);
+
+		    if (buildSettings.GenerateTangents) mesh.GenerateTangents();
+
+		    // buildContext.buildMetrics.TotalMeshes++;
+		    // buildContext.buildMetrics.TotalVertices += positions.Count;
+		    int triangleCount = 0;
+		    for (int i = 0; i < submeshes.Count; i++) triangleCount += submeshes[i].Length / 3;
+		    // buildContext.buildMetrics.TotalTriangles += triangleCount;
+
+		    GameObject newGameObject = new GameObject(brush.name);
+		    if (MeshGroupManager.OnFinalizeVisualMesh != null) MeshGroupManager.OnFinalizeVisualMesh(newGameObject, mesh);
+
+		    newGameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+		    MeshRenderer renderer = newGameObject.AddComponent<MeshRenderer>();
+		    renderer.sharedMaterials = materials.ToArray();
+		    renderer.shadowCastingMode = buildSettings.ShadowCastingMode;
+		    renderer.reflectionProbeUsage = buildSettings.ReflectionProbeUsage;
+		    // newGameObject.transform.SetParent(meshGroupHolder, false);
+
+		    for (int i = 0; i < materials.Count; i++)
+		        materialMeshDictionary.Add(materials[i], mesh, newGameObject);   // Add() already supports many meshes per material
+		    
+		    return newGameObject;
+		}
 
         private bool EnsureUntitledSceneHasBeenSaved(string message)
         {
@@ -1944,112 +2144,6 @@ namespace Sabresaurus.SabreCSG
         public override void OnFinalizeVisualMesh(GameObject newGameObject, Mesh mesh)
         {
             return;
-            base.OnFinalizeVisualMesh(newGameObject, mesh);
-
-            if (buildSettings.GenerateLightmapUVs)
-            {
-                //				BreakMeshTest(mesh);
-
-                // Create a copy of the mesh, which we can then unwrap
-                Mesh meshCopy = new Mesh();
-
-                meshCopy.vertices = mesh.vertices;
-                meshCopy.normals = mesh.normals;
-                meshCopy.colors32 = mesh.colors32;
-                meshCopy.uv = mesh.uv;
-                meshCopy.tangents = mesh.tangents;
-                meshCopy.triangles = mesh.triangles;
-
-                //				Vector2[] perTriangleUVs = UnityEditor.Unwrapping.GeneratePerTriangleUV(meshCopy);
-
-                UnityEditor.UnwrapParam unwrapParameters = new UnityEditor.UnwrapParam()
-                {
-                    angleError = buildSettings.UnwrapAngleError,
-                    areaError = buildSettings.UnwrapAreaError,
-                    hardAngle = buildSettings.UnwrapHardAngle,
-                    packMargin = buildSettings.UnwrapPackMargin,
-                };
-
-                // Unwrap the mesh copy, note that this also changes the vertex buffer, which is why we do it on a copy
-                UnityEditor.Unwrapping.GenerateSecondaryUVSet(meshCopy, unwrapParameters);
-
-                // Now transfer the unwrapped UVs to the original mesh, since the two vertex counts differ
-                Vector2[] uv2 = new Vector2[mesh.vertices.Length];
-
-                if (meshCopy.triangles.Length == mesh.triangles.Length)
-                {
-                    //					VisualDebug.ClearAll();
-                    //					for (int i = 0; i < meshCopy.triangles.Length/3; i++)
-                    //					{
-                    //						int index1 = meshCopy.triangles[i*3 + 0];
-                    //						int index2 = meshCopy.triangles[i*3 + 1];
-                    //						int index3 = meshCopy.triangles[i*3 + 2];
-                    ////						if(index1 == index2 || index2 == index3 || index1 == index3)
-                    ////						{
-                    ////							Debug.LogError("Degen found");
-                    ////						}
-                    //						VisualDebug.AddLinePolygon(new Vector3[]{
-                    //							meshCopy.uv2[index1],
-                    //							meshCopy.uv2[index2],
-                    //							meshCopy.uv2[index3],
-                    //						}, Color.white);
-                    //					}
-
-                    int triangleCount = mesh.triangles.Length;
-                    for (int i = 0; i < triangleCount; i++)
-                    {
-                        int originalIndex = mesh.triangles[i];
-                        int copyIndex = meshCopy.triangles[i];
-
-                        //						if(mesh.vertices[originalIndex] != meshCopy.vertices[copyIndex])
-                        //						{
-                        //							Debug.LogError("Vertex mismatch found");
-                        //						}
-                        //
-                        //						if(uv2[originalIndex] != Vector2.zero
-                        //							&& uv2[originalIndex] != meshCopy.uv2[copyIndex])
-                        //						{
-                        //							Debug.Log("Overwriting " + uv2[originalIndex] + " with " + meshCopy.uv2[copyIndex]);
-                        //						}
-                        uv2[originalIndex] = meshCopy.uv2[copyIndex];
-                    }
-
-                    mesh.uv2 = uv2;
-
-                    //					for (int i = 0; i < mesh.triangles.Length/3; i++)
-                    //					{
-                    //						int index1 = mesh.triangles[i*3 + 0];
-                    //						int index2 = mesh.triangles[i*3 + 1];
-                    //						int index3 = mesh.triangles[i*3 + 2];
-                    ////						if(index1 == index2 || index2 == index3 || index1 == index3)
-                    ////						{
-                    ////							Debug.LogError("Degen found");
-                    ////						}
-                    //						VisualDebug.AddLinePolygon(new Vector3[]{
-                    //							mesh.uv2[index1] + Vector2.right,
-                    //							mesh.uv2[index2] + Vector2.right,
-                    //							mesh.uv2[index3] + Vector2.right,
-                    //						}, Color.blue);
-                    //					}
-                    //					for (int i = 0; i < uv2.Length/3; i++)
-                    //					{
-                    //						VisualDebug.AddLinePolygon(new Vector3[]{
-                    //							uv2[i*3 + 0] + Vector2.right,
-                    //							uv2[i*3 + 1] + Vector2.right,
-                    //							uv2[i*3 + 2] + Vector2.right,
-                    //						}, Color.blue);
-                    //					}
-                }
-                else
-                {
-                    Debug.LogError("Unwrapped mesh triangle count mismatches source mesh");
-                }
-
-                //				GameObject.DestroyImmediate(meshCopy);
-            }
-
-            // Apply the model layer, tag and appropriate static flags
-            ApplyModelAttributes(newGameObject, true);
         }
 
         public Mesh GetMeshForMaterial(Material sourceMaterial, int fitVertices = 0)

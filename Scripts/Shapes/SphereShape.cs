@@ -1,11 +1,12 @@
 using System;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
 namespace Sabresaurus.SabreCSG
 {
     [Serializable]
-    public class Sphere : BrushShape
+    public class SphereShape : BrushShape
     {
         public int lateralResolution = 6;
         public int longitudinalResolution = 12;
@@ -15,6 +16,23 @@ namespace Sabresaurus.SabreCSG
         public override string IconPath => "Gizmos/ButtonSphere.png";
 
         public override Polygon[] GetSourcePolygons(Brush brush) => BrushFactory.GeneratePolarSphere(lateralResolution, longitudinalResolution);
+        
+        public override Vector3[][] GetCollisionVertices(Brush brush)
+        {
+            List<Vector3> vertices = new List<Vector3>();
+            Polygon[] polygons = GetSourcePolygons(brush);
+
+            foreach (var poly in polygons)
+            {
+                foreach (var vertex in poly.Vertices)
+                {
+                    if (!vertices.Contains(vertex.Position))
+                        vertices.Add(vertex.Position);
+                }
+            }
+
+            return new[] { vertices.ToArray() };
+        }
 
         public override void DrawSettings(Brush brush)
         {

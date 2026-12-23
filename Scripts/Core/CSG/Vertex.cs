@@ -51,11 +51,11 @@ namespace Sabresaurus.SabreCSG
         /// <param name="position">The position.</param>
         /// <param name="normal">The normal.</param>
         /// <param name="uv">The uv coordinates.</param>
-        public Vertex(Vector3 position, Vector3 normal, Vector2 uv)
+        public Vertex(Vector3 position, Vector3? normal = null, Vector2? uv = null)
         {
             Position = position;
-            UV = uv;
-            Normal = normal;
+            UV = uv ?? Vector2.zero;
+            Normal = normal ?? Vector3.zero;
         }
         
         /// <summary>

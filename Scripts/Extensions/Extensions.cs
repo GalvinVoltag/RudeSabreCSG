@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using UnityEngine;
 
@@ -32,6 +33,58 @@ namespace Sabresaurus.SabreCSG
 
             vector[axis] = newValue;
             return vector;
+        }
+
+        public static bool SplitPointCloud(this Vector3[] points, Plane plane, out Vector3[] front, out Vector3[] back)
+        {
+            List<Vector3> cutPoints = new List<Vector3>();
+            List<Vector3> frontPoints = new List<Vector3>();
+            List<Vector3> backPoints = new List<Vector3>();
+
+            front = Array.Empty<Vector3>();
+            back = Array.Empty<Vector3>();
+
+            foreach (var point in points)
+            {
+                if (plane.GetDistanceToPoint(point) > 0)
+                    frontPoints.Add(point);
+                else
+                    backPoints.Add(point);
+            }
+
+            if (frontPoints.Count == 0 || backPoints.Count == 0)
+                return false;
+            
+            foreach (Vector3 from in frontPoints)
+            {
+                foreach (Vector3 to in backPoints)
+                {
+                    if (Polygon.ComparePointToPlane(from, plane) == Polygon.ComparePointToPlane(to, plane))
+                        continue;
+                    cutPoints.Add(plane.LineIntersection(from, to));
+                }
+            }
+
+            if (cutPoints.Count == 0)
+                return false;
+
+            if (cutPoints.Count > 3)
+                cutPoints = PolygonFactory.RefineVertices(plane.normal,
+                cutPoints.ConvertAll(p => new Vertex(p)),
+                true, true, true).ConvertAll(v => v.Position);
+            
+            frontPoints.AddRange(cutPoints);
+            backPoints.AddRange(cutPoints);
+
+            front = frontPoints.ToArray();
+            back = backPoints.ToArray();
+            return true;
+        }
+        
+        static Vector3 LineIntersection(this Plane plane, Vector3 A, Vector3 B)
+        {
+            float distanceToA = plane.GetDistanceToPoint(A);
+            return A + (B - A) * (distanceToA / (distanceToA - plane.GetDistanceToPoint(B))); // Hopefully the right way
         }
 
         /// <summary>

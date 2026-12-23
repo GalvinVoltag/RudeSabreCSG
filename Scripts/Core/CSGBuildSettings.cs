@@ -12,18 +12,6 @@ namespace Sabresaurus.SabreCSG
         public void DrawInspector(Editor editor);
     }
     
-    /// <summary>
-    /// Decides which polygons end up sharing a built visual mesh. Every mode still keeps one material per mesh.
-    /// </summary>
-    public enum MeshSplitMode
-    {
-        /// <summary>All polygons using the same material share a mesh.</summary>
-        PerMaterial,
-        /// <summary>Each brush gets its own meshes. Compound brushes count as a single brush.</summary>
-        PerBrush,
-        /// <summary>Each group brush gets its own meshes. Brushes outside of any group fall back to per brush.</summary>
-        PerGroup,
-    }
 
     [System.Serializable]
     public class CSGBuildSettings
@@ -31,20 +19,15 @@ namespace Sabresaurus.SabreCSG
         // Also calculate tangents (needed for Unity's built in bump mapping)
         public bool GenerateTangents = true;
 
-        public MeshSplitMode MeshSplitMode = MeshSplitMode.PerMaterial;
-        
-        public bool IsSplittingMeshes
-        {
-            get { return MeshSplitMode != MeshSplitMode.PerMaterial; }
-        }
-
         public bool SaveMeshesAsAssets = false;
 
         // Generate a UV2 channel for lightmapping
         [Tooltip("Note that when enabled this will have a non-trivial increase in build times")]
         public bool GenerateLightmapUVs = false;
+        
+        public bool GenerateCollision = false;
 
-        // subdivide final mesh cor vertex lighting. Todo: will have to turn into a modifier later
+        // subdivide final mesh for vertex lighting. Todo: will have to turn into a modifier later
         public bool SubdivideVisualMesh = false;
         [Range(1f, 32f)]
         public float SubdivisionCellSize = 4f;
@@ -118,7 +101,7 @@ namespace Sabresaurus.SabreCSG
         }
 
         /// <summary>
-        /// Compares two build settings and returns if they are practially different.
+        /// Compares two build settings and returns if they are practically different.
         /// </summary>
         public static bool AreDifferent(CSGBuildSettings settings1, CSGBuildSettings settings2)
         {
@@ -126,7 +109,7 @@ namespace Sabresaurus.SabreCSG
             {
                 return true;
             }
-            if (settings1.MeshSplitMode != settings2.MeshSplitMode)
+            if (settings1.GenerateCollision != settings2.GenerateCollision)
             {
                 return true;
             }

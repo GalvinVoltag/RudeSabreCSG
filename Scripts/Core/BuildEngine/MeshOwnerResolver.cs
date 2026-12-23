@@ -15,14 +15,9 @@ namespace Sabresaurus.SabreCSG
         /// <summary>
         /// Returns the owner of every polygon, indexed by polygon ID, or null when meshes are not being split.
         /// </summary>
-        internal static Transform[] Resolve(List<Brush> brushes, PolygonEntry[] polygonIndex, MeshSplitMode splitMode, Transform modelRoot)
+        internal static Transform[] Resolve(List<Brush> brushes, PolygonEntry[] polygonIndex, Transform modelRoot)
         {
-            if (splitMode == MeshSplitMode.PerMaterial)
-            {
-                return null;
-            }
-
-            Transform[] brushOwners = GetBrushOwners(brushes, splitMode, modelRoot);
+            Transform[] brushOwners = GetBrushOwners(brushes, modelRoot);
             Transform[] polygonOwners = new Transform[polygonIndex.Length];
 
             for (int brushIndex = 0; brushIndex < brushes.Count; brushIndex++)
@@ -45,7 +40,7 @@ namespace Sabresaurus.SabreCSG
             return polygonOwners;
         }
 
-        private static Transform[] GetBrushOwners(List<Brush> brushes, MeshSplitMode splitMode, Transform modelRoot)
+        private static Transform[] GetBrushOwners(List<Brush> brushes, Transform modelRoot)
         {
             Transform[] owners = new Transform[brushes.Count];
 
@@ -53,25 +48,24 @@ namespace Sabresaurus.SabreCSG
             {
                 if (brushes[i] != null)
                 {
-                    owners[i] = GetOwner(brushes[i], splitMode, modelRoot);
+                    owners[i] = GetOwner(brushes[i], modelRoot);
                 }
             }
 
             return owners;
         }
 
-        private static Transform GetOwner(Brush brush, MeshSplitMode splitMode, Transform modelRoot)
+        private static Transform GetOwner(Brush brush, Transform modelRoot)
         {
             Transform brushTransform = GetControllingBrush(brush).transform;
 
-            if (splitMode == MeshSplitMode.PerGroup)
+           
+            Transform group = FindEnclosingGroup(brushTransform, modelRoot);
+            if (group != null)
             {
-                Transform group = FindEnclosingGroup(brushTransform, modelRoot);
-                if (group != null)
-                {
-                    return group;
-                }
+                return group;
             }
+            
 
             return brushTransform;
         }

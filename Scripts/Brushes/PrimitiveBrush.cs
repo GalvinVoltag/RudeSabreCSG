@@ -3,11 +3,13 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using SabreCSG.Modifiers;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Serialization;
+using Object = System.Object;
 
 namespace Sabresaurus.SabreCSG
 {
@@ -277,7 +279,7 @@ namespace Sabresaurus.SabreCSG
                         }
 					    Polygon polygon = generatedPolygons[i];
                         
-					    for (int j=0; j < intersectingCache.Polygons.Length; j++)
+					    foreach (var intersectingPolygon in intersectingCache.Polygons)
                         {
                             if (splitCount++ > 60480)
                             {
@@ -285,13 +287,8 @@ namespace Sabresaurus.SabreCSG
                                 break;
                             }
                             
-                            if (i < 0 || i >= generatedPolygons.Count)
-                                continue;
-                            
-						    Polygon intersectingPolygon = intersectingCache.Polygons[j];
-                            
-						    Polygon.PolygonPlaneRelation test =
-							    Polygon.TestPolygonAgainstPlane(
+                            Polygon.PolygonPlaneRelation test =
+                                Polygon.TestPolygonAgainstPlane(
                                     intersectingPolygon, polygon.Plane, false);
 
                             // hole in coplanar faces place
@@ -312,34 +309,31 @@ namespace Sabresaurus.SabreCSG
                                 break;
                             }
                             
-                            if (test != Polygon.PolygonPlaneRelation.Spanning)
-							    continue;
-                            
-							if (!Polygon.Hitting(intersectingPolygon, polygon, 0.001f))
-								continue;
+                            if (test != Polygon.PolygonPlaneRelation.Spanning || !Polygon.Hitting(intersectingPolygon, polygon, 0.001f))
+                                continue;
 					    
-						    if (!Polygon.SplitByPlane(polygon, 
-							        out Polygon front, 
-							        out Polygon back, 
-							        out _, out _,
-							        intersectingPolygon.Plane))
-							    continue;
+                            if (!Polygon.SplitByPlane(polygon, 
+                                    out Polygon front, 
+                                    out Polygon back, 
+                                    out _, out _,
+                                    intersectingPolygon.Plane))
+                                continue;
 
-						    if (front.Vertices.Length < 3) {
-							    // polygonsToRemove.Add(polygon);
-							    continue;
-						    }
-						    if (back.Vertices.Length < 3)
-							    continue;
+                            if (front.Vertices.Length < 3) {
+                                // polygonsToRemove.Add(polygon);
+                                continue;
+                            }
+                            if (back.Vertices.Length < 3)
+                                continue;
 					    
-						    generatedPolygons.Add(front);
-						    generatedPolygons[i] = back;
+                            generatedPolygons.Add(front);
+                            generatedPolygons[i] = back;
 					    
-						    polygonsToRemove.Remove(polygon);
-						    polygonsToRemove.Add(back);	
-						    i--;
-						    break;
-					    }
+                            polygonsToRemove.Remove(polygon);
+                            polygonsToRemove.Add(back);	
+                            i--;
+                            break;
+                        }
 				    }
 
 				    if (cache.Mode == CSGMode.Add)
@@ -367,7 +361,7 @@ namespace Sabresaurus.SabreCSG
 			    }
                 
                 
-                CSGFactory.buildContext.SetVisualMapping(this, generatedPolygons);
+                // CSGFactory.buildContext.SetVisualMapping(this, generatedPolygons);
                 cache.SetVisualBuiltPolygons(generatedPolygons);
                 cache.SetBuilt();
                 cache.shouldBuildVisual = false;
@@ -381,15 +375,67 @@ namespace Sabresaurus.SabreCSG
             {
                 generatedPolygons = CSGFactory.GridSubdivide(generatedPolygons,
                     transform,
-                    CSGFactory.buildSettings.SubdivisionCellSize);
+                    CSGFactory.buildSettings.SubdivisionCellSize); 
             }
             generatedPolygonsCache = generatedPolygons;
             return ApplyModifiers(generatedPolygons);
         }
 
+        public override GameObject BuildCollision()
+        {
+            if (builtCollider != null)
+            {
+                MeshCollider[] oldColliders = builtCollider.GetComponents<MeshCollider>();
+                if (oldColliders != null)
+                    foreach (MeshCollider oldCollider in oldColliders)
+                        Destroy(oldCollider);
+                Destroy(builtCollider);
+                builtCollider = null;
+            }
+            GameObject result = new GameObject();
+            result.layer = gameObject.layer;
+            result.tag = gameObject.tag;
+            
+            List<Vector3[]> pointClouds = new List<Vector3[]>();
+            foreach (var source in shape.GetCollisionVertices(this))
+            {
+                Vector3[] lastDivision = null;
+                foreach (var intersectingBrush in brushCache.IntersectingVisualBrushes)
+                {
+                    if (intersectingBrush.Mode != CSGMode.Subtract) continue;
+                    if (intersectingBrush.BrushCache.index < brushCache.index) continue;
+                    foreach (var intersectingPolygon in intersectingBrush.GetPolygons())
+                    {
+                        if ((lastDivision ?? source).SplitPointCloud(intersectingPolygon.Plane, out var front, out var back))
+                        {
+                            pointClouds.Add(front);
+                            lastDivision = back;
+                        }
+                    }
+                    lastDivision = null;
+                }
+            }
+
+            foreach (var cloud in pointClouds)
+            {
+                MeshCollider newCollider = result.AddComponent<MeshCollider>();
+                newCollider.sharedMesh = MeshFromCloud(cloud);
+                newCollider.convex = true;
+            }
+
+            builtCollider = result.transform;
+            return result;
+        }
         
-        
-        
+        // todo: replace this
+        static Mesh MeshFromCloud(Vector3[] pts)
+        {
+            var tris = new List<int>();
+            for (int i = 1; i < pts.Length - 1; i++) { tris.Add(0); tris.Add(i); tris.Add(i + 1); }  // junk fan
+            var mesh = new Mesh { name = "CollisionPiece", vertices = pts };
+            mesh.SetTriangles(tris, 0);
+            return mesh;
+        }
         
         
         

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Numerics;
 using UnityEditor;
 
 namespace Sabresaurus.SabreCSG
@@ -21,6 +22,8 @@ namespace Sabresaurus.SabreCSG
         public abstract string IconPath { get; }
 
         public abstract Polygon[] GetSourcePolygons(Brush brush);
+
+        public abstract UnityEngine.Vector3[][] GetCollisionVertices(Brush brush);
 
         public abstract void DrawSettings(Brush brush);
     }

@@ -33,6 +33,13 @@ namespace Sabresaurus.SabreCSG
 		
 		public abstract List<Polygon> Build(out bool changed);
 
+		public virtual GameObject BuildCollision()
+		{
+			GameObject result = new GameObject();
+			result.name = name;
+			return result;
+		}
+
 		public virtual List<Polygon> ApplyModifiers(List<Polygon> polygons)
 		{
 			modifiers ??= new List<BrushModifier>();
@@ -89,6 +96,10 @@ namespace Sabresaurus.SabreCSG
         [SerializeField] 
         [HideInInspector]
         public Transform builtMesh;
+        
+        [SerializeField] 
+        [HideInInspector]
+        public Transform builtCollider;
 
         protected bool destroyed = false;
 

@@ -87,10 +87,7 @@ namespace Sabresaurus.SabreCSG
 			CSGFactory.forceRebuild = forceRebuild;
 			CSGFactory.onProgressChange = onProgressChange;
 			CSGFactory.onFinalizeVisualMesh = onFinalizeVisualMesh;
-
-//			DebugExclude.hackyHolder = DebugExclude.GetMetaDataHolder();
-//			BrushChunk.ResetNextID();
-
+			
 			if(buildInProgress)
 			{
 				Debug.LogWarning("Existing build has not completed");
@@ -141,10 +138,6 @@ namespace Sabresaurus.SabreCSG
 				allBrushCaches[i] = brushes[i].BrushCache;
 				totalPolygons += allBrushCaches[i].Polygons.Length;
 			}
-
-			PolygonEntry[] oldVisualPolygonIndex = buildContext.VisualPolygonIndex;
-
-			PolygonEntry[] newVisualPolygonIndex = new PolygonEntry[totalPolygons];
 			
 			// bake indexes
 			// var indexOf = new Dictionary<BrushCache,int>(allBrushCaches.Length);
@@ -157,75 +150,73 @@ namespace Sabresaurus.SabreCSG
 			for (int i = 0; i < allBrushCaches.Length; i++) 
 			{
 				brushes[i].AssignUniqueIDs(polygonUniqueID);
-
-				// TODO: Find a way to remove this when Nova is removed
-				polygonUniqueID += allBrushCaches[i].AssignUniqueIDs(polygonUniqueID, 
-					brushes[i].IsVisible,
-					oldVisualPolygonIndex, 
-					newVisualPolygonIndex);
 			}
 
-			buildContext.VisualPolygonIndex = newVisualPolygonIndex;
+			// buildContext.VisualPolygonIndex = newVisualPolygonIndex;
 
 			// Create a list of builders that need to be built
 			// Dictionary<BrushCache, bool> shouldBuildVisible = new Dictionary<BrushCache, bool>();
 			
+			// Todo:
+			// this I believe marks which brushes need rebuilding by setting shouldBuildVisual. 
+			// make sure that happens automatically when changes occur on brushes rather than being tracked here
+			
 			// Dude! What the fuck was that nesting? Ew! Good thing I fixed it for ya.
-			for (int brushIndex = 0; brushIndex < allBrushCaches.Length; brushIndex++)
-			{
-				BrushCache currentCache = allBrushCaches[brushIndex];
-				if (allBrushCaches[brushIndex].Built || !brushes[brushIndex].IsVisible) 
-					continue;
+			// for (int brushIndex = 0; brushIndex < allBrushCaches.Length; brushIndex++)
+			// {
+			// 	BrushCache currentCache = allBrushCaches[brushIndex];
+			// 	if (allBrushCaches[brushIndex].Built || !brushes[brushIndex].IsVisible) 
+			// 		continue;
+			//
+			// 	if (forceRebuild)
+			// 	{
+			// 		currentCache.shouldBuildVisual = true;
+			// 		brushesToBuild++;
+			// 		continue;
+			// 	}
+			// 	
+			// 	currentCache.shouldBuildVisual = true;
+			// 	brushesToBuild++;
+			//
+			// 	// Mark all the intersecting brushes as needing to build
+			// 	foreach (BrushCache brushCache in allBrushCaches[brushIndex].IntersectingVisualBrushCaches) 
+			// 	{
+			// 		// TODO: This is slower than it needs to be
+			// 		if (brushCache == null) continue;
+			// 		int otherIndex = brushCache.index;
+			// 		if (otherIndex == -1) continue;
+			// 		if (brushCache.shouldBuildVisual || !brushes[otherIndex].IsVisible) 
+			// 			continue;
+			// 		
+			// 		brushCache.shouldBuildVisual = true;
+			// 		brushesToBuild++;
+			//
+			// 		if (brushes[otherIndex].Mode != CSGMode.Subtract) 
+			// 			continue;
+			// 		
+			// 		foreach (BrushCache brushCache2 in allBrushCaches[otherIndex].IntersectingVisualBrushCaches) 
+			// 		{
+			// 			// TODO: This is slower than it needs to be
+			// 			if (brushCache2 == null) continue;
+			// 			int otherIndex2 = brushCache2.index;
+			// 			BrushCache currentCache2 = allBrushCaches[otherIndex2];
+			// 			if (otherIndex2 == -1 || currentCache2.shouldBuildVisual || !brushes[otherIndex2].IsVisible)
+			// 				continue;
+			// 			
+			// 			currentCache2.shouldBuildVisual = true;
+			// 			brushesToBuild++;
+			// 		}
+			// 	}
+			// 	
+			// }
 
-				if (forceRebuild)
-				{
-					currentCache.shouldBuildVisual = true;
-					brushesToBuild++;
-					continue;
-				}
-				
-				currentCache.shouldBuildVisual = true;
-				brushesToBuild++;
-
-				// Mark all the intersecting brushes as needing to build
-				foreach (BrushCache brushCache in allBrushCaches[brushIndex].IntersectingVisualBrushCaches) 
-				{
-					// TODO: This is slower than it needs to be
-					if (brushCache == null) continue;
-					int otherIndex = brushCache.index;
-					if (otherIndex == -1) continue;
-					if (brushCache.shouldBuildVisual || !brushes[otherIndex].IsVisible) 
-						continue;
-					
-					brushCache.shouldBuildVisual = true;
-					brushesToBuild++;
-
-					if (brushes[otherIndex].Mode != CSGMode.Subtract) 
-						continue;
-					
-					foreach (BrushCache brushCache2 in allBrushCaches[otherIndex].IntersectingVisualBrushCaches) 
-					{
-						// TODO: This is slower than it needs to be
-						if (brushCache2 == null) continue;
-						int otherIndex2 = brushCache2.index;
-						BrushCache currentCache2 = allBrushCaches[otherIndex2];
-						if (otherIndex2 == -1 || currentCache2.shouldBuildVisual || !brushes[otherIndex2].IsVisible)
-							continue;
-						
-						currentCache2.shouldBuildVisual = true;
-						brushesToBuild++;
-					}
-				}
-				
-			}
-
-			for (int brushIndex = 0; brushIndex < allBrushCaches.Length; brushIndex++) 
-			{
-				if(allBrushCaches[brushIndex].shouldBuildVisual)
-				{
-					allBrushCaches[brushIndex].ResetForBuild(newVisualPolygonIndex);
-				}
-			}
+			// foreach (var cache in allBrushCaches)
+			// {
+			// 	if(cache.shouldBuildVisual)
+			// 	{
+			// 		cache.ResetForBuild(newVisualPolygonIndex);
+			// 	}
+			// }
 			bool showProgressBar = false;
 
 			if(DateTime.Now - buildStartTime > new TimeSpan(0,0,1))
@@ -404,16 +395,15 @@ namespace Sabresaurus.SabreCSG
 		    List<Color32> colors = new List<Color32>();
 		    List<int[]> submeshes = new List<int[]>(materials.Count);
 
-		    for (int i = 0; i < buckets.Count; i++)
+		    foreach (var bucket in buckets)
 		    {
-			    Vector3[] p; Vector3[] n; Vector2[] u; Color32[] c; int[] t;
-			    MeshGroupManager.TriangulatePolygons(individualVertices, buckets[i], out t, out p, out n, out u, out c);
+			    MeshGroupManager.TriangulatePolygons(individualVertices, bucket, out int[] t, out Vector3[] p, out Vector3[] n, out Vector2[] u, out Color32[] c);
 
 			    int vertexOffset = positions.Count;
 			    foreach (var v in p)
-					positions.Add(transform.InverseTransformPoint(v));
+				    positions.Add(transform.InverseTransformPoint(v));
 			    foreach (var nor in n)
-					normals.Add(transform.InverseTransformDirection(nor)); 
+				    normals.Add(transform.InverseTransformDirection(nor)); 
 			    uvs.AddRange(u); colors.AddRange(c);
 
 			    for (int j = 0; j < t.Length; j++) t[j] += vertexOffset;

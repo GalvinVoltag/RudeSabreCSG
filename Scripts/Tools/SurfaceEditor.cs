@@ -2705,14 +2705,8 @@ namespace Sabresaurus.SabreCSG
                 polygon.UserExcludeFromFinal = false;
             }
 
-            if (csgModel.LastBuildSplitMeshes)
-            {
-                RebuildBrushOwning(sourcePolygon);
-            }
-            else
-            {
-                AddAndUpdateMesh(csgModel.GetVisualPolygonEntry(sourcePolygon.UniqueIndex), sourcePolygon, true);
-            }
+            
+            AddAndUpdateMesh(csgModel.GetVisualPolygonEntry(sourcePolygon.UniqueIndex), sourcePolygon, true);
 
             // Mesh colliders need to be refreshed now that their collision meshes have changed
             csgModel.RefreshMeshGroup();
@@ -2850,7 +2844,7 @@ namespace Sabresaurus.SabreCSG
             polygon.Material = destinationMaterial;
 
             // Moving the polygon to another material's mesh would lose track of which brush or group it belongs to
-            if (csgModel.LastBuildSplitMeshes)
+            if (true)
             {
                 RebuildBrushOwning(polygon);
                 return;
