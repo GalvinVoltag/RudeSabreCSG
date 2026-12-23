@@ -59,6 +59,26 @@ namespace Sabresaurus.SabreCSG
 		[SerializeReference]
 		public List<BrushModifier> modifiers;
 
+		private CSGModel _parent;
+		private bool parentSet = false;
+
+		public CSGModel parent
+		{
+			get
+			{
+				if (parentSet) return _parent;
+				_parent = GetCSGModel();
+				parentSet = true;
+				return _parent;
+			}
+			set => _parent = value;
+		}
+
+		private void OnTransformParentChanged()
+		{
+			_parent = GetCSGModel();
+		}
+
 		private void Reset()
 		{
 			modifiers = new List<BrushModifier>();
@@ -313,10 +333,10 @@ namespace Sabresaurus.SabreCSG
 		/// Get the CSG Model that the brush is under
 		/// </summary>
 		/// <returns>The CSG Model.</returns>
-		public CSGModelBase GetCSGModel()
+		public CSGModel GetCSGModel()
 		{
-			CSGModelBase parentCSGModel = null;
-			CSGModelBase[] models = transform.GetComponentsInParent<CSGModelBase>(true);
+			CSGModel parentCSGModel = null;
+			CSGModel[] models = transform.GetComponentsInParent<CSGModel>(true);
 			if (models.Length > 0)
 			{
 				parentCSGModel = models[0];

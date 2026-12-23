@@ -14,7 +14,7 @@ using UnityEditor.Callbacks;
 namespace Sabresaurus.SabreCSG
 {
     [ExecuteInEditMode]
-    public class CSGModel : CSGModelBase
+    public class CSGModel : MonoBehaviour
     {
 #if UNITY_EDITOR
 
@@ -22,14 +22,19 @@ namespace Sabresaurus.SabreCSG
         private bool firstRun = true;
 
         private const int MODEL_VERSION = 1;
-
-        // Warning disabled as this field is not in use yet, but helps future proof some cases
-#pragma warning disable 414
+        
+        [SerializeField, HideInInspector]
+        public CSGBuildSettings buildSettings = new CSGBuildSettings();
 
         [SerializeField, HideInInspector]
-        private int modelVersion = 0;
+        protected CSGBuildSettings lastBuildSettings = new CSGBuildSettings();
 
-#pragma warning restore 414
+        // TODO: implement before release
+        // [SerializeField, HideInInspector]
+        // private int modelVersion = 0;
+        
+        [SerializeField, HideInInspector]
+        protected List<Brush> brushes = new List<Brush>(); // brushes owned by this model
 
         [SerializeField, HideInInspector]
         private bool autoRebuild = false;
@@ -86,6 +91,14 @@ namespace Sabresaurus.SabreCSG
             //{ OverrideMode.Clip, new ClipEditor() },
             //{ OverrideMode.Draw, new DrawEditor() },
         };
+
+        public void OnEnable()
+        {
+            foreach (var brush in GetComponentsInChildren<BrushBase>())
+            {
+                brush.parent = this;
+            }
+        }
 
         public Tool ActiveTool
         {
@@ -179,15 +192,13 @@ namespace Sabresaurus.SabreCSG
             EditorUtility.SetDirty(this);
         }
 
-        protected override void Start()
+        protected void Start()
         {
             UpdateUtility.RunCleanup();
 
             // SabreCSG turns off Auto Generate, but loading a scene in editor will look too dark without it, so force refresh
             DynamicGI.UpdateEnvironment();
-
-            base.Start();
-
+            
             if (firstRun)
             {
                 // Make sure editing is turned on
@@ -231,38 +242,38 @@ namespace Sabresaurus.SabreCSG
                 UpdateAllBrushesVisibility();
             }
 
-            if (modelVersion < MODEL_VERSION)
-            {
-                // Upgrading or a new model, so grab all the brushes in case it's an upgrade
-                brushes = new List<Brush>(transform.GetComponentsInChildren<Brush>(false));
-
-                // Make sure all brushes have a valid brush cache and need rebuilding
-                for (int i = 0; i < brushes.Count; i++)
-                {
-                    if (brushes[i] != null)
-                    {
-                        brushes[i].RecachePolygons(true);
-                    }
-                }
-
-                // Force all brushes to recalculate intersections
-                for (int i = 0; i < brushes.Count; i++)
-                {
-                    if (brushes[i] != null)
-                    {
-                        brushes[i].RecalculateIntersections(brushes, false);
-                    }
-                }
-
-                // Finally now that the potential upgrade is complete, track that the model is the correct version now
-                modelVersion = MODEL_VERSION;
-            }
+            // if (modelVersion < MODEL_VERSION)
+            // {
+            //     // Upgrading or a new model, so grab all the brushes in case it's an upgrade
+            //     brushes = new List<Brush>(transform.GetComponentsInChildren<Brush>(false));
+            //
+            //     // Make sure all brushes have a valid brush cache and need rebuilding
+            //     for (int i = 0; i < brushes.Count; i++)
+            //     {
+            //         if (brushes[i] != null)
+            //         {
+            //             brushes[i].RecachePolygons(true);
+            //         }
+            //     }
+            //
+            //     // Force all brushes to recalculate intersections
+            //     for (int i = 0; i < brushes.Count; i++)
+            //     {
+            //         if (brushes[i] != null)
+            //         {
+            //             brushes[i].RecalculateIntersections(brushes, false);
+            //         }
+            //     }
+            //
+            //     // Finally now that the potential upgrade is complete, track that the model is the correct version now
+            //     modelVersion = MODEL_VERSION;
+            // // }
         }
 
         private int brushesBuilt = 0;
         private DateTime buildStartTime;
         
-        private static Transform _meshGroup;
+        private Transform _meshGroup;
         public Transform meshGroup
         {
             get
@@ -278,7 +289,7 @@ namespace Sabresaurus.SabreCSG
             }
         }
         
-        private static Transform _collisionGroup;
+        private Transform _collisionGroup;
         public Transform collisionGroup
         {
             get
@@ -294,13 +305,85 @@ namespace Sabresaurus.SabreCSG
             }
         }
         
-        public override void Build(bool forceRebuild, bool buildInBackground)
+        // A reference to a component which holds a lot of build time data that helps change built geometry on the fly
+        // This is used by the surface tools heavily.
+        [NonSerialized]
+        protected CSGBuildContext.BuildContext buildContext;
+        
+        public CSGBuildContext.BuildContext BuildContext
+        {
+            get
+            {
+                if (buildContext == null)
+                {
+                    SetUpBuildContext();
+                }
+                return buildContext;
+            }
+        }
+        
+        [NonSerialized]
+        protected CSGBuildContext buildContextBehaviour;
+        
+        private void SetUpBuildContext()
+        {
+            // Get a reference to the build context (which holds post build helper data)
+            buildContextBehaviour = this.AddOrGetComponent<CSGBuildContext>();
+            buildContext = buildContextBehaviour.GetBuildContext();
+        }
+        
+        public Material GetDefaultMaterial()
+        {
+            // Make sure there is a default material set, if not use the fallback
+            EnsureDefaultMaterialSet();
+
+            // Return the active default material set for the Model
+            return buildSettings.DefaultVisualMaterial;
+        }
+        
+        public void EnsureDefaultMaterialSet()
+        {
+            // Make sure there is a default material set, if not use the fallback
+            if (buildSettings.DefaultVisualMaterial == null)
+            {
+                buildSettings.DefaultVisualMaterial = GetDefaultFallbackMaterial();
+            }
+        }
+        
+        public void Build(bool forceRebuild, bool buildInBackground)
         {
             // Build can take place if meshes are not saved to the DB, or if the scene is saved
             if (buildSettings.SaveMeshesAsAssets &&
                 !EnsureUntitledSceneHasBeenSaved("Scene must be saved for SaveMeshesAsAssets to work")) 
                 return;
             
+            
+            if (!lastBuildSettings.IsBuilt || CSGBuildSettings.AreDifferent(buildSettings, lastBuildSettings))
+            {
+                forceRebuild = true;
+            }
+            
+            // Make sure we have the most accurate list of brushes, ignoring inactive objects
+            brushes = new List<Brush>(transform.GetComponentsInChildren<Brush>(false));
+
+            // Let each brush know it's about to be built
+            for (int i = 0; i < brushes.Count; i++)
+            {
+                brushes[i].PrepareToBuild(brushes, forceRebuild);
+            }
+
+            // Perform a check to make sure the default material is OK
+            Material defaultMaterial = GetDefaultMaterial();
+
+            if (defaultMaterial == null)
+            {
+                Debug.LogError("Default fallback material file is missing, try reimporting SabreCSG");
+            }
+
+            // Make sure the build context has been initialized.
+            if (buildContext == null)
+                buildContext = BuildContext;
+            buildContext.ClearAll();
             
             if(forceRebuild)
             {				
@@ -309,24 +392,26 @@ namespace Sabresaurus.SabreCSG
                     DestroyImmediate(filter.sharedMesh);
                 meshGroup.DestroyChildrenImmediate();
             }
+            materialMeshDictionary.Clear();
 
             buildStartTime = DateTime.Now;
 
-            int brushesToBuild = 0;
-            brushesBuilt = 0;
-            
-            int totalPolygons = 0;
+            // int brushesToBuild = 0;
+            // brushesBuilt = 0;
+            //
+            // int totalPolygons = 0;
             int polygonUniqueID = 0;
             for (int i = 0; i < brushes.Count; i++) 
             {
-                totalPolygons += brushes[i].BrushCache.Polygons.Length; // add to polygon count
+                // totalPolygons += brushes[i].BrushCache.Polygons.Length; // add to polygon count
                 brushes[i].BrushCache.index = i; // set brush index
                 polygonUniqueID += brushes[i].AssignUniqueIDs(polygonUniqueID); // set unique indexes
             }
 
             // can be multithreaded with Multithreaded.For idk
-            foreach (Transform child in transform)
+            for (int i=0; i<transform.childCount; i++)
             {
+                Transform child = transform.GetChild(i);
                 BrushBase brush = child.GetComponent<BrushBase>();
                 if (brush == null) continue;
 				
@@ -379,12 +464,17 @@ namespace Sabresaurus.SabreCSG
                 builtMesh.transform.localScale = brush.transform.localScale;
                 if (brush.builtMesh != null)
                 {
-                    Destroy(brush.builtMesh.GetComponent<MeshFilter>().sharedMesh);
-                    Destroy(brush.builtMesh.gameObject);
+                    DestroyImmediate(brush.builtMesh.GetComponent<MeshFilter>().sharedMesh);
+                    DestroyImmediate(brush.builtMesh.gameObject);
                 }
                 brush.builtMesh = builtMesh.transform;
             }
+
+            OnBuildComplete();
         }
+        
+        [SerializeField, HideInInspector]
+        protected MaterialMeshDictionary materialMeshDictionary = new MaterialMeshDictionary();
         
         internal GameObject BuildMeshFromPolygons(BrushBase brush, List<Polygon> polygons)
 		{
@@ -515,10 +605,22 @@ namespace Sabresaurus.SabreCSG
             }
 #endif
         }
+        
+        // An additional hint to the builder to tell it rebuilding is required
+        [SerializeField, HideInInspector]
+        protected bool polygonsRemoved = false;
 
-        public override void OnBuildComplete()
+        public void OnBuildComplete()
         {
-            base.OnBuildComplete();
+            polygonsRemoved = false;
+
+            // Copy the last build settings, so that we can make minor changes to built meshes that are consistent
+            // with how they were built. E.g. maintaining tangents as appropriate
+            lastBuildSettings = buildSettings.ShallowCopy();
+            lastBuildSettings.IsBuilt = true; // Make it clear that the lastBuildSettings refers to a completed build
+
+            // Fire any post process build events
+            FirePostBuildEvents();
 
             EditorUtility.ClearProgressBar();
 
@@ -528,6 +630,37 @@ namespace Sabresaurus.SabreCSG
             SetContextDirty();
         }
 
+        private void FirePostBuildEvents()
+        {
+            // Inform all methods with the PostProcessCSGBuildAttribute that a build just finished
+            Assembly[] allAssemblies = AppDomain.CurrentDomain.GetAssemblies();
+            foreach (Assembly assembly in allAssemblies)
+            {
+                if (!assembly.FullName.StartsWith("Assembly-CSharp")) continue;
+                Type[] types = assembly.GetTypes();
+
+                foreach (var t in types)
+                {
+                    MethodInfo[] methods = t.GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+                    foreach (var t1 in methods)
+                    {
+                        if (Attribute.IsDefined(t1, typeof(PostProcessCSGBuildAttribute)))
+                        {
+                            t1.Invoke(null, new object[] { meshGroup });
+                        }
+                    }
+                }
+            }
+
+            // Inform all the scripts implementing IPostBuildListener on this model and inside it that a build finished
+            IPostBuildListener[] postBuildListeners = this.transform.GetComponentsInChildren<IPostBuildListener>();
+
+            foreach (var Listener in postBuildListeners)
+            {
+                Listener.OnBuildFinished(meshGroup);
+            }
+        }
+        
         public void OnSceneGUI(SceneView sceneView)
         {
             if (Event.current.type == EventType.ExecuteCommand)
@@ -823,6 +956,56 @@ namespace Sabresaurus.SabreCSG
             RadialMenu.OnLateSceneGUI(sceneView);
         }
 
+        public List<PolygonRaycastHit> RaycastBrushesAll(Ray ray, bool testAllModels)
+        {
+            List<PolygonRaycastHit> hits = new List<PolygonRaycastHit>();
+
+            List<Brush> brushesToTest;
+
+            if (testAllModels)
+            {
+                brushesToTest = new List<Brush>();
+                CSGModel[] csgModels = FindObjectsOfType<CSGModel>();
+                for (int i = 0; i < csgModels.Length; i++)
+                {
+                    brushesToTest.AddRange(csgModels[i].brushes);
+                }
+            }
+            else
+            {
+                brushesToTest = brushes;
+            }
+
+            for (int i = 0; i < brushesToTest.Count; i++)
+            {
+                if (brushesToTest[i] == null)
+                {
+                    continue;
+                }
+                //				Bounds bounds = brushes[i].GetBoundsTransformed();
+                //				if(bounds.IntersectRay(ray))
+                {
+                    Polygon[] polygons = brushesToTest[i].GenerateTransformedPolygons();
+                    float hitDistance;
+                    Polygon hitPolygon = GeometryHelper.RaycastPolygons(new List<Polygon>(polygons), ray, out hitDistance);
+                    if (hitPolygon != null)
+                    {
+                        hits.Add(new PolygonRaycastHit()
+                            {
+                                Distance = hitDistance,
+                                Point = ray.GetPoint(hitDistance),
+                                Normal = hitPolygon.Plane.normal,
+                                GameObject = brushesToTest[i].gameObject,
+                                Polygon = hitPolygon,
+                            }
+                        );
+                    }
+                }
+            }
+
+            hits.Sort((x, y) => x.Distance.CompareTo(y.Distance));
+            return hits;
+        }
         private void OnMouseDoubleClick(SceneView sceneView, Event e)
         {
             if (mouseIsDragging
@@ -957,6 +1140,53 @@ namespace Sabresaurus.SabreCSG
 
                 e.Use();
             }
+        }
+        
+        public List<BrushBase> ExtractBrushBases(List<Brush> sourceBrushes)
+        {
+            // Generate a list of editable brushes (in the case of compound brush's child brushes this would be the root controller)
+            List<BrushBase> brushBases = new List<BrushBase>();
+            for (int i = 0; i < sourceBrushes.Count; i++)
+            {
+                if (sourceBrushes[i].GetType() == typeof(PrimitiveBrush))
+                {
+                    // Get any group this brush is a child of.
+                    GroupBrush group = null;
+                    if (sourceBrushes[i].transform.parent)
+                        group = sourceBrushes[i].transform.parent.GetComponent<GroupBrush>();
+
+                    // Get any controller (e.g. compound brush) that is driving the selected brush
+                    BrushBase controller = ((PrimitiveBrush)sourceBrushes[i]).BrushController;
+
+                    if (group != null)
+                    {
+                        // Group with 'always select group' found, add it instead if it's not already in the list
+                        if (!brushBases.Contains(group))
+                        {
+                            brushBases.Add(group);
+                        }
+                    }
+                    else if (controller != null)
+                    {
+                        // Controller found, add it instead if it's not already in the list
+                        if (!brushBases.Contains(controller))
+                        {
+                            brushBases.Add(controller);
+                        }
+                    }
+                    else
+                    {
+                        // No controller found just add the brush
+                        brushBases.Add(sourceBrushes[i]);
+                    }
+                }
+                else
+                {
+                    // Not a primitive brush, so just add it
+                    brushBases.Add(sourceBrushes[i]);
+                }
+            }
+            return brushBases;
         }
 
         /// <summary>
@@ -1577,14 +1807,14 @@ namespace Sabresaurus.SabreCSG
                 }
             }
 
-            if (!Application.isPlaying)
-            {
-                bool buildOccurred = CSGFactory.Tick();
-                if (buildOccurred)
-                {
-                    OnBuildComplete();
-                }
-            }
+            // if (!Application.isPlaying)
+            // {
+            //     // bool buildOccurred = CSGFactory.Tick();
+            //     // if (buildOccurred)
+            //     // {
+            //     //     OnBuildComplete();
+            //     // }
+            // }
         }
 
         /// <summary>
@@ -1594,16 +1824,14 @@ namespace Sabresaurus.SabreCSG
         [NonSerialized]
         private bool isSubscribedToDuringSceneGui = false;
 
-        protected override void Update()
+        protected void Update()
         {
             if (editMode && !anyCSGModelsInEditMode)
             {
                 anyCSGModelsInEditMode = true;
                 UpdateAllBrushesVisibility();
             }
-
-            base.Update();
-
+            
             // Make sure the events we need to listen for are all bound (recompilation removes listeners, so it is
             // necessary to rebind dynamically)
             if (!isSubscribedToDuringSceneGui)
@@ -2027,7 +2255,6 @@ namespace Sabresaurus.SabreCSG
             // If the user undos or redos a face change then a shared mesh may be updated.
             // Unity won't automatically refresh the mesh filters that use a shared mesh, so we need to force refresh
             // all of them so they fetch the latest revision of the mesh
-            Transform meshGroup = GetMeshGroupTransform();
 
             if (meshGroup != null)
             {
@@ -2041,7 +2268,7 @@ namespace Sabresaurus.SabreCSG
             EditorApplication.RepaintHierarchyWindow();
         }
 
-        public override bool AreBrushesVisible
+        public bool AreBrushesVisible
         {
             get
             {
@@ -2052,7 +2279,7 @@ namespace Sabresaurus.SabreCSG
                         && editModeModel != null
                         && (editModeModel.activeTool == null || editModeModel.activeTool.BrushesHandleDrawing);
                 }
-                return base.AreBrushesVisible;
+                return false;
             }
         }
 
@@ -2095,7 +2322,8 @@ namespace Sabresaurus.SabreCSG
             }
         }
 
-        public override Material GetDefaultFallbackMaterial()
+        protected const string DEFAULT_FALLBACK_MATERIAL_PATH = "Materials/Default_Map";
+        public Material GetDefaultFallbackMaterial()
         {
             if (!Application.isPlaying)
             {
@@ -2104,14 +2332,12 @@ namespace Sabresaurus.SabreCSG
             }
             else
             {
-                return base.GetDefaultFallbackMaterial();
+                return Resources.Load(DEFAULT_FALLBACK_MATERIAL_PATH) as Material;
             }
         }
 
-        public override void OnBuildProgressChanged(float progress)
+        public void OnBuildProgressChanged(float progress)
         {
-            base.OnBuildProgressChanged(progress);
-
             EditorUtility.DisplayProgressBar("Building", "Building geometry from brushes", progress);
         }
 
@@ -2141,10 +2367,13 @@ namespace Sabresaurus.SabreCSG
             mesh.triangles = triangles;
         }
 
-        public override void OnFinalizeVisualMesh(GameObject newGameObject, Mesh mesh)
+        public void OnFinalizeVisualMesh(GameObject newGameObject, Mesh mesh)
         {
             return;
         }
+        
+        // Limit to how many vertices a Unity mesh can hold, before it must be split into a second mesh (just under 2^16)
+        protected const int MESH_VERTEX_LIMIT = 65500;
 
         public Mesh GetMeshForMaterial(Material sourceMaterial, int fitVertices = 0)
         {
@@ -2152,7 +2381,7 @@ namespace Sabresaurus.SabreCSG
             {
                 List<MaterialMeshDictionary.MeshObjectMapping> mappings = materialMeshDictionary[sourceMaterial];
 
-                Mesh lastMesh = mappings[mappings.Count - 1].Mesh;
+                Mesh lastMesh = mappings[^1].Mesh;
 
                 if (lastMesh.vertices.Length + fitVertices < MESH_VERTEX_LIMIT)
                 {
@@ -2170,7 +2399,7 @@ namespace Sabresaurus.SabreCSG
                 materialToApply = GetDefaultMaterial();
             }
 
-            GameObject newGameObject = CSGFactory.CreateMaterialMesh(this.transform, materialToApply, mesh);
+            GameObject newGameObject = CSGFactory.CreateMaterialMesh(this, materialToApply, mesh);
 
             // Apply the model layer, tag and appropriate static flags
             ApplyModelAttributes(newGameObject, false);
@@ -2258,6 +2487,61 @@ namespace Sabresaurus.SabreCSG
                 CleanupForBuild(csgModels[i].transform);
             }
         }
+        
+        
+        /// <summary>
+        /// Creates a brush under the CSG Model with the specified attributes. Todo: carry to Brush class
+        /// </summary>
+        /// <returns>The created game object.</returns>
+        /// <param name="brushType">Brush type.</param>
+        /// <param name="localPosition">Local position of the brush's transform</param>
+        /// <param name="localSize">Local bounds size of the brush (Optional, defaults to 2,2,2).</param>
+        /// <param name="localRotation">Local rotation of the brush (Optional, defaults to identity quaternion).</param>
+        /// <param name="material">Material to apply to all faces, (Optional, defaults to null for default material).</param>
+        /// <param name="csgMode">Whether the brush is additive or subtractive (Optional, defaults to additive).</param>
+        /// <param name="brushName">Name for the game object (Optional, defaults to "AppliedBrush").</param>
+        public GameObject CreateBrush(PrimitiveBrushType brushType, Vector3 localPosition, Vector3 localSize = default(Vector3), Quaternion localRotation = default(Quaternion), Material material = null, CSGMode csgMode = CSGMode.Add, string brushName = null)
+        {
+            GameObject brushObject;
+            if (!string.IsNullOrEmpty(brushName))
+            {
+                brushObject = new GameObject(brushName);
+            }
+            else
+            {
+                brushObject = new GameObject("");
+            }
+
+            brushObject.transform.localScale = this.transform.lossyScale;
+            brushObject.transform.parent = this.transform;
+            brushObject.transform.localPosition = localPosition;
+            if (localRotation != default(Quaternion))
+            {
+                brushObject.transform.localRotation = localRotation;
+            }
+            PrimitiveBrush primitiveBrush = brushObject.AddComponent<PrimitiveBrush>();
+            primitiveBrush.BrushType = brushType;
+            primitiveBrush.Mode = csgMode;
+            primitiveBrush.ResetPolygons();
+
+            if (localSize != default(Vector3)
+                && localSize != new Vector3(2, 2, 2))
+            {
+                BrushUtility.Resize(primitiveBrush, localSize);
+            }
+            else
+            {
+                // Resize automatically invalidates a brush with changed polygons set, if no resize took place we still need to make sure it happens
+                primitiveBrush.Invalidate(true);
+            }
+
+            if (material != null)
+            {
+                SurfaceUtility.SetAllPolygonsMaterials(primitiveBrush, material);
+            }
+
+            return brushObject;
+        }
 
 #if UNITY_EDITOR && (UNITY_5_0 || UNITY_5_1)
 		void OnDrawGizmosSelected()
@@ -2268,7 +2552,7 @@ namespace Sabresaurus.SabreCSG
 		}
 #endif
 #endif
-            }
+    }
     }
 
 #endif

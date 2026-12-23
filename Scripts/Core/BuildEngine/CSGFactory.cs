@@ -15,55 +15,55 @@ namespace Sabresaurus.SabreCSG
     {
         const bool ENABLE_OPTIMIZE_GEOMETRY = false;
 
-		static List<Brush> brushes;
-		public static CSGBuildSettings buildSettings;
-		public static CSGBuildContext.BuildContext buildContext;
-		static Transform rootTransform;
-		static MaterialMeshDictionary materialMeshDictionary;
-		static bool polygonsRemoved;
-		static bool forceRebuild;
-		static Action<float> onProgressChange;
-		static Action<GameObject, Mesh> onFinalizeVisualMesh;
+		// static List<Brush> brushes;
+		// public static CSGBuildSettings buildSettings;
+		// public static CSGBuildContext.BuildContext buildContext;
+		// static Transform rootTransform;
+		// static MaterialMeshDictionary materialMeshDictionary;
+		// static bool polygonsRemoved;
+		// static bool forceRebuild;
+		// static Action<float> onProgressChange;
+		// static Action<GameObject, Mesh> onFinalizeVisualMesh;
+		//
+		// static DateTime buildStartTime = DateTime.Now;
+		// static DateTime time1 = DateTime.Now;
+		// static int brushesBuilt = 0;
+		//
+		// static bool buildInProgress = false;
+		// static bool readyForFinalize = false;
+		//
+		// private static Transform _meshGroup;
+		// static Transform meshGroup
+		// {
+		// 	get
+		// 	{
+		// 		if (_meshGroup != null) return _meshGroup;
+		// 		_meshGroup = rootTransform.Find("MeshGroup");
+		// 		if (_meshGroup == null)
+		// 		{
+		// 			_meshGroup = new GameObject("MeshGroup").transform;
+		// 			_meshGroup.parent = rootTransform;
+		// 		}
+		// 		return _meshGroup;
+		// 	}
+		// }
+		// static Transform meshGroupHolder;
 
-		static DateTime buildStartTime = DateTime.Now;
-		static DateTime time1 = DateTime.Now;
-		static int brushesBuilt = 0;
-
-		static bool buildInProgress = false;
-		static bool readyForFinalize = false;
-
-		private static Transform _meshGroup;
-		static Transform meshGroup
-		{
-			get
-			{
-				if (_meshGroup != null) return _meshGroup;
-				_meshGroup = rootTransform.Find("MeshGroup");
-				if (_meshGroup == null)
-				{
-					_meshGroup = new GameObject("MeshGroup").transform;
-					_meshGroup.parent = rootTransform;
-				}
-				return _meshGroup;
-			}
-		}
-		static Transform meshGroupHolder;
-
-        static bool Prepare(Transform rootTransform)
-		{
-			meshGroupHolder = rootTransform.Find("MeshGroup");
-
-			if (meshGroupHolder != null)
-			{
-				meshGroupHolder.SetAsLastSibling();
-				return false;
-			}
-			else
-			{
-				meshGroupHolder = rootTransform.AddChild("MeshGroup");
-				return true;
-			}
-		}
+  //       static bool Prepare(Transform rootTransform)
+		// {
+		// 	meshGroupHolder = rootTransform.Find("MeshGroup");
+  //
+		// 	if (meshGroupHolder != null)
+		// 	{
+		// 		meshGroupHolder.SetAsLastSibling();
+		// 		return false;
+		// 	}
+		// 	else
+		// 	{
+		// 		meshGroupHolder = rootTransform.AddChild("MeshGroup");
+		// 		return true;
+		// 	}
+		// }
 
 
 
@@ -445,55 +445,55 @@ namespace Sabresaurus.SabreCSG
 		    return newGameObject;
 		}
 
-		internal static bool FinalizeBuild()
-		{
-			if(brushesBuilt > 0)
-			{
-				buildContext.WriteVisualMappings();
-			}
+		// internal static bool FinalizeBuild()
+		// {
+		// 	if(brushesBuilt > 0)
+		// 	{
+		// 		buildContext.WriteVisualMappings();
+		// 	}
+  //
+		// 	// Ensure a mesh group exists
+		// 	bool newGroupCreated = Prepare(rootTransform);
+		// 	if(brushesBuilt > 0 || polygonsRemoved || newGroupCreated)
+		// 	{
+		// 		// MeshGroupManager.Cleanup(meshGroupHolder);
+  //
+		// 		// Transform[] polygonOwners = MeshOwnerResolver.Resolve(brushes, buildContext.VisualPolygonIndex, buildSettings.MeshSplitMode, rootTransform);
+  //
+		// 		// MeshGroupManager.BuildVisual(meshGroupHolder, buildContext.VisualPolygonIndex, polygonOwners, buildSettings, buildContext, materialMeshDictionary);
+  //
+  //               // All done
+  //               DateTime time2 = DateTime.Now;
+  //
+		// 		buildContext.buildMetrics.BuildMetaData = (time1-buildStartTime).TotalSeconds + " " + (time2-time1).TotalSeconds + " " + brushesBuilt;
+		// 		buildContext.buildMetrics.BuildTime = (float)(DateTime.Now - buildStartTime).TotalSeconds;
+		// 		buildInProgress = false;
+		// 		return true;
+		// 	}
+		// 	else
+		// 	{
+		// 		buildInProgress = false;
+		// 		return false;
+		// 	}
+		// }
 
-			// Ensure a mesh group exists
-			bool newGroupCreated = Prepare(rootTransform);
-			if(brushesBuilt > 0 || polygonsRemoved || newGroupCreated)
-			{
-				// MeshGroupManager.Cleanup(meshGroupHolder);
-
-				// Transform[] polygonOwners = MeshOwnerResolver.Resolve(brushes, buildContext.VisualPolygonIndex, buildSettings.MeshSplitMode, rootTransform);
-
-				// MeshGroupManager.BuildVisual(meshGroupHolder, buildContext.VisualPolygonIndex, polygonOwners, buildSettings, buildContext, materialMeshDictionary);
-
-                // All done
-                DateTime time2 = DateTime.Now;
-
-				buildContext.buildMetrics.BuildMetaData = (time1-buildStartTime).TotalSeconds + " " + (time2-time1).TotalSeconds + " " + brushesBuilt;
-				buildContext.buildMetrics.BuildTime = (float)(DateTime.Now - buildStartTime).TotalSeconds;
-				buildInProgress = false;
-				return true;
-			}
-			else
-			{
-				buildInProgress = false;
-				return false;
-			}
-		}
-
-		internal static bool Tick()
-		{
-			if(readyForFinalize)
-			{
-				readyForFinalize = false;
-				return FinalizeBuild();
-			}
-			else
-			{
-				return false;
-			}
-		}
+		// internal static bool Tick()
+		// {
+		// 	if(readyForFinalize)
+		// 	{
+		// 		readyForFinalize = false;
+		// 		return FinalizeBuild();
+		// 	}
+		// 	else
+		// 	{
+		// 		return false;
+		// 	}
+		// }
 
        
             
 
-            public static GameObject CreateMaterialMesh(Transform rootTransform, Material material, Mesh mesh)
+            public static GameObject CreateMaterialMesh(CSGModel root, Material material, Mesh mesh)
             {
                 // meshGroup = rootTransform.Find("MeshGroup");
                 // // Create a grouping object which will act as a parent for all the per material meshes
@@ -502,18 +502,18 @@ namespace Sabresaurus.SabreCSG
                 //     meshGroup = new GameObject("MeshGroup").transform;
                 //     meshGroup.parent = rootTransform;
                 // }
-
+            
                 GameObject materialMesh = new GameObject("MaterialMesh", typeof(MeshFilter), typeof(MeshRenderer));
-                materialMesh.transform.SetParent(meshGroup, false);
-
+                materialMesh.transform.SetParent(root.meshGroup, false);
+            
                 // Set the mesh to be rendered
                 materialMesh.GetComponent<MeshFilter>().sharedMesh = mesh;
-
+            
                 materialMesh.GetComponent<Renderer>().material = material;
-
+            
                 return materialMesh;
             }
 	    
     }
-    }
+}
 #endif
