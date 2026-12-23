@@ -223,6 +223,21 @@ namespace Sabresaurus.SabreCSG
         
         private List<Polygon> generatedPolygonsCache = new List<Polygon>();
 
+        /// <summary>
+        /// Create a brush at the origin using a specified set of polygons
+        /// </summary>
+        /// <returns>The custom brush game object.</returns>
+        /// <param name="polygons">Polygons.</param>
+        public static GameObject CreateCustomBrush(CSGModel csgModel, Polygon[] polygons)
+        {
+            GameObject brushObject = new GameObject("");
+            brushObject.transform.parent = csgModel.transform;
+            PrimitiveBrush primitiveBrush = brushObject.AddComponent<PrimitiveBrush>();
+            primitiveBrush.SetPolygons(polygons, true);
+        
+            return brushObject;
+        }
+        
         // basic idea is, after all the splits if a polygon is behind all, then
         // it is definitely inside the brush
         // todo: decide what to do with subtractive brushes. Enough procrastination of implementation.
@@ -371,11 +386,11 @@ namespace Sabresaurus.SabreCSG
             
             
             
-            if (CSGFactory.buildSettings.SubdivideVisualMesh)
+            if (parent.buildSettings.SubdivideVisualMesh)
             {
                 generatedPolygons = CSGFactory.GridSubdivide(generatedPolygons,
                     transform,
-                    CSGFactory.buildSettings.SubdivisionCellSize); 
+                    parent.buildSettings.SubdivisionCellSize); 
             }
             generatedPolygonsCache = generatedPolygons;
             return ApplyModifiers(generatedPolygons);
@@ -438,7 +453,59 @@ namespace Sabresaurus.SabreCSG
         }
         
         
-        
+        /// <summary>
+        /// Creates a brush under the CSG Model with the specified attributes. Todo: carry to Brush class
+        /// </summary>
+        /// <returns>The created game object.</returns>
+        /// <param name="brushType">Brush type.</param>
+        /// <param name="localPosition">Local position of the brush's transform</param>
+        /// <param name="localSize">Local bounds size of the brush (Optional, defaults to 2,2,2).</param>
+        /// <param name="localRotation">Local rotation of the brush (Optional, defaults to identity quaternion).</param>
+        /// <param name="material">Material to apply to all faces, (Optional, defaults to null for default material).</param>
+        /// <param name="csgMode">Whether the brush is additive or subtractive (Optional, defaults to additive).</param>
+        /// <param name="brushName">Name for the game object (Optional, defaults to "AppliedBrush").</param>
+        public static GameObject Create(CSGModel csgModel, PrimitiveBrushType brushType, Vector3 localPosition, Vector3 localSize = default(Vector3), Quaternion localRotation = default(Quaternion), Material material = null, CSGMode csgMode = CSGMode.Add, string brushName = null)
+        {
+            GameObject brushObject;
+            if (!string.IsNullOrEmpty(brushName))
+            {
+                brushObject = new GameObject(brushName);
+            }
+            else
+            {
+                brushObject = new GameObject("");
+            }
+
+            brushObject.transform.localScale = csgModel.transform.lossyScale;
+            brushObject.transform.parent = csgModel.transform;
+            brushObject.transform.localPosition = localPosition;
+            if (localRotation != default(Quaternion))
+            {
+                brushObject.transform.localRotation = localRotation;
+            }
+            PrimitiveBrush primitiveBrush = brushObject.AddComponent<PrimitiveBrush>();
+            primitiveBrush.BrushType = brushType;
+            primitiveBrush.Mode = csgMode;
+            primitiveBrush.ResetPolygons();
+
+            if (localSize != default(Vector3)
+                && localSize != new Vector3(2, 2, 2))
+            {
+                BrushUtility.Resize(primitiveBrush, localSize);
+            }
+            else
+            {
+                // Resize automatically invalidates a brush with changed polygons set, if no resize took place we still need to make sure it happens
+                primitiveBrush.Invalidate(true);
+            }
+
+            if (material != null)
+            {
+                SurfaceUtility.SetAllPolygonsMaterials(primitiveBrush, material);
+            }
+
+            return brushObject;
+        }
         
         public void SetBrushController(BrushBase brushController)
         {
@@ -666,10 +733,10 @@ namespace Sabresaurus.SabreCSG
 
         public override void RecalculateIntersections()
         {
-            CSGModelBase csgModel = GetCSGModel();
-            if (csgModel != null)
+            // CSGModelBase csgModel = GetCSGModel();
+            if (parent != null)
             {
-                List<Brush> brushes = GetCSGModel().GetBrushes();
+                List<Brush> brushes = parent.GetBrushes();
 
                 // Tracked brushes at edit time can be added in any order, so sort them
                 // IComparer<Brush> comparer = new BrushOrderComparer();
@@ -819,7 +886,6 @@ namespace Sabresaurus.SabreCSG
             // OnDisable is called on recompilation, so make sure we only process when needed
             if (this.enabled == false || (gameObject.activeInHierarchy == false && transform.root.gameObject.activeInHierarchy == true))
             {
-                GetCSGModel().OnBrushDisabled(this);
                 // Copy the intersections list since the source list will change as we call recalculate on other brushes
                 List<Brush> intersectingVisualBrushes = new List<Brush>(brushCache.IntersectingVisualBrushes);
 
@@ -968,9 +1034,9 @@ namespace Sabresaurus.SabreCSG
         public override void UpdateVisibility()
         {
             // Display brush if the CSG Model says to or if the brush isn't under a CSG Model
-            CSGModelBase csgModel = GetCSGModel();
+            // CSGModel csgModel = GetCSGModel();
             bool isVisible = false;
-            if (csgModel == null || csgModel.AreBrushesVisible)
+            if (parent == null || parent.AreBrushesVisible)
             {
                 isVisible = true;
             }

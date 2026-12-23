@@ -1329,7 +1329,7 @@ namespace Sabresaurus.SabreCSG
 
             if (material == null)
             {
-                material = CSGModel.GetDefaultMaterial();
+                material = CSGModel.buildSettings.DefaultVisualMaterial;
             }
 
             //			GUILayout.Label("Mat", SabreGUILayout.GetForeStyle());
@@ -2689,10 +2689,7 @@ namespace Sabresaurus.SabreCSG
             }
 
             RemoveAndUpdateMesh(csgModel.GetVisualPolygonEntry(sourcePolygon.UniqueIndex), sourcePolygon);
-
-            // Mesh colliders need to be refreshed now that their collision meshes have changed
-            csgModel.RefreshMeshGroup();
-
+            
             csgModel.SetContextDirty();
         }
 
@@ -2707,10 +2704,7 @@ namespace Sabresaurus.SabreCSG
 
             
             AddAndUpdateMesh(csgModel.GetVisualPolygonEntry(sourcePolygon.UniqueIndex), sourcePolygon, true);
-
-            // Mesh colliders need to be refreshed now that their collision meshes have changed
-            csgModel.RefreshMeshGroup();
-
+            
             csgModel.SetContextDirty();
         }
 
@@ -2728,7 +2722,7 @@ namespace Sabresaurus.SabreCSG
                 Material material = entry.Material;
                 if (material == null)
                 {
-                    material = csgModel.GetDefaultMaterial();
+                    material = csgModel.buildSettings.DefaultVisualMaterial;
                 }
                 newMesh = csgModel.GetMeshForMaterial(material, verticesToAdd);
                 
@@ -2829,7 +2823,7 @@ namespace Sabresaurus.SabreCSG
 
         private void ChangePolygonMaterial(Polygon polygon, Material destinationMaterial)
         {
-            Material defaultMaterial = CSGModel.GetDefaultMaterial();
+            Material defaultMaterial = CSGModel.buildSettings.DefaultVisualMaterial;
 
             // Only attempt to transfer the polygon if it's to a different material!
             if (polygon.Material == destinationMaterial

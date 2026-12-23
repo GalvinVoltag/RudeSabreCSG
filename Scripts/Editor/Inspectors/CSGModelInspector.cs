@@ -106,10 +106,7 @@ namespace Sabresaurus.SabreCSG
         public override void OnInspectorGUI()
         {
             CSGModel csgModel = (CSGModel)target;
-
-            // Ensure the default material is set
-            csgModel.EnsureDefaultMaterialSet();
-
+            
             DrawDefaultInspector();
 
             this.serializedObject.Update();
@@ -171,8 +168,7 @@ namespace Sabresaurus.SabreCSG
                     // EnsureDefaultMaterialSet hasn't had a chance to run yet, so make sure we have a solid material reference
                     if (newVisualMaterial == null)
                     {
-                        newVisualMaterial = csgModel.GetDefaultFallbackMaterial();
-                        defaultVisualMaterialProperty.objectReferenceValue = newVisualMaterial;
+                        return;
                     }
 
                     // Update the built renderers that use the old material, also update source brush polygons
@@ -242,16 +238,17 @@ namespace Sabresaurus.SabreCSG
                 // EditorGUILayout.EndScrollView();
             }
             
-            using (new NamedVerticalScope("Stats"))
-            {
-                BuildMetrics buildMetrics = csgModel.BuildMetrics;
-
-                GUILayout.Label("Brushes: " + csgModel.BrushCount);
-                GUILayout.Label("Vertices: " + buildMetrics.TotalVertices);
-                GUILayout.Label("Triangles: " + buildMetrics.TotalTriangles);
-                GUILayout.Label("Meshes: " + buildMetrics.TotalMeshes);
-                GUILayout.Label("Build Time: " + buildMetrics.BuildTime.ToString());
-            }
+            // TODO: reimplement this shit
+            // using (new NamedVerticalScope("Stats"))
+            // {
+            //     BuildMetrics buildMetrics = csgModel.BuildMetrics;
+            //
+            //     GUILayout.Label("Brushes: " + csgModel.BrushCount);
+            //     GUILayout.Label("Vertices: " + buildMetrics.TotalVertices);
+            //     GUILayout.Label("Triangles: " + buildMetrics.TotalTriangles);
+            //     GUILayout.Label("Meshes: " + buildMetrics.TotalMeshes);
+            //     GUILayout.Label("Build Time: " + buildMetrics.BuildTime.ToString());
+            // }
 
             using (new NamedVerticalScope("Import"))
             {
@@ -372,8 +369,7 @@ namespace Sabresaurus.SabreCSG
             // EnsureDefaultMaterialSet hasn't had a chance to run yet, so make sure we have a solid material reference
             if (newVisualMaterial == null)
             {
-                CSGModel csgModel = (CSGModel)target;
-                newVisualMaterial = csgModel.GetDefaultFallbackMaterial();
+                return;
             }
 
             // Update the built renderers that use the old material, also update source brush polygons
@@ -392,7 +388,7 @@ namespace Sabresaurus.SabreCSG
                 CSGModel csgModel = (CSGModel)target;
 
                 // Update the built mesh renderers that use the old material
-                Transform meshGroup = csgModel.GetMeshGroupTransform();
+                Transform meshGroup = csgModel.meshGroup;
 
                 if (meshGroup != null)
                 {

@@ -1425,10 +1425,6 @@ namespace Sabresaurus.SabreCSG
 				{
 					brush.Invalidate(true);
 				}
-				if(newIsVisible == false)
-				{
-					csgModel.NotifyPolygonsRemoved();
-				}
 			}
 
 			GUILayout.BeginHorizontal();

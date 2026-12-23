@@ -256,7 +256,8 @@ namespace Sabresaurus.SabreCSG
         static void CreatePrimitiveBrush(PrimitiveBrushType brushType)
 		{
 			Vector3 position = GetPositionForNewBrush();
-			GameObject newBrushObject = csgModel.CreateBrush(
+			GameObject newBrushObject = PrimitiveBrush.Create(
+				csgModel,
 				brushType, 
 				position,
 				Vector3.one * CurrentSettings.PositionSnapDistance * 2f
@@ -279,7 +280,7 @@ namespace Sabresaurus.SabreCSG
 			}
 
 			Vector3 position = GetPositionForNewBrush();
-			GameObject newBrushObject = csgModel.CreateCompoundBrush((Type) compoundBrushType, position);
+			GameObject newBrushObject = CompoundBrush.Create(csgModel, (Type) compoundBrushType, position);
 
 			// Set the selection to the new object
 			Selection.activeGameObject = newBrushObject;
@@ -290,7 +291,7 @@ namespace Sabresaurus.SabreCSG
 		static void CreateCompoundBrush<T>() where T : CompoundBrush
 		{
 			Vector3 position = GetPositionForNewBrush();
-			GameObject newBrushObject = csgModel.CreateCompoundBrush<T>(position);
+			GameObject newBrushObject = CompoundBrush.Create(csgModel, typeof(T), position);
 
 			// Set the selection to the new object
 			Selection.activeGameObject = newBrushObject;

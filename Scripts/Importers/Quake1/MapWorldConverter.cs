@@ -19,11 +19,11 @@ namespace Sabresaurus.SabreCSG.Importers.Quake1
         /// <param name="model">The model to import into.</param>
         /// <param name="world">The world to be imported.</param>
         /// <param name="scale">The scale modifier.</param>
-        public static void Import(CSGModelBase model, MapWorld world)
+        public static void Import(CSGModel model, MapWorld world)
         {
             try
             {
-                model.BeginUpdate();
+                // model.BeginUpdate();
 
                 // create a material searcher to associate materials automatically.
                 MaterialSearcher materialSearcher = new MaterialSearcher();
@@ -53,7 +53,7 @@ namespace Sabresaurus.SabreCSG.Importers.Quake1
                             continue;
 
                         // build a very large cube brush.
-                        var go = model.CreateBrush(PrimitiveBrushType.Cube, Vector3.zero);
+                        var go = PrimitiveBrush.Create(model, PrimitiveBrushType.Cube, Vector3.zero);
                         var pr = go.GetComponent<PrimitiveBrush>();
                         BrushUtility.Resize(pr, new Vector3(8192, 8192, 8192));
 
@@ -110,7 +110,7 @@ namespace Sabresaurus.SabreCSG.Importers.Quake1
             }
             finally
             {
-                model.EndUpdate();
+                // model.EndUpdate();
             }
         }
 

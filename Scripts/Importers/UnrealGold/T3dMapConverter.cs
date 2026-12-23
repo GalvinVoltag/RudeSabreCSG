@@ -18,11 +18,11 @@ namespace Sabresaurus.SabreCSG.Importers.UnrealGold
         /// <param name="model">The model to import into.</param>
         /// <param name="map">The map to be imported.</param>
         /// <param name="scale">The scale modifier.</param>
-        public static void Import(CSGModelBase model, T3dMap map, int scale = 64)
+        public static void Import(CSGModel model, T3dMap map, int scale = 64)
         {
             try
             {
-                model.BeginUpdate();
+                // model.BeginUpdate();
 
                 // create a material searcher to associate materials automatically.
                 MaterialSearcher materialSearcher = new MaterialSearcher();
@@ -89,7 +89,7 @@ namespace Sabresaurus.SabreCSG.Importers.UnrealGold
                     }
 
                     // position and rotate the brushes around their pivot point.
-                    Transform transform = model.CreateCustomBrush(polygons).transform;
+                    Transform transform = PrimitiveBrush.CreateCustomBrush(model, polygons).transform;
                     transform.position = (ToVector3(tactor.Location) / (float)scale) - (ToVector3(tactor.PrePivot) / (float)scale);
                     Vector3 axis;
                     float angle;
@@ -141,7 +141,7 @@ namespace Sabresaurus.SabreCSG.Importers.UnrealGold
             }
             finally
             {
-                model.EndUpdate();
+                // model.EndUpdate();
             }
         }
 

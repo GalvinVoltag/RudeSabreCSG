@@ -748,7 +748,7 @@ namespace Sabresaurus.SabreCSG
             Polygon[] polygons;
             SurfaceUtility.ExtrudePolygon(sourcePolygon, extrusionDistance, out polygons, out rotation);
 
-            GameObject newObject = csgModel.CreateCustomBrush(polygons);
+            GameObject newObject = PrimitiveBrush.CreateCustomBrush(csgModel, polygons);
 
             PrimitiveBrush newBrush = newObject.GetComponent<PrimitiveBrush>();
 
@@ -756,7 +756,7 @@ namespace Sabresaurus.SabreCSG
             newObject.transform.position += positionOffset;
 
             if (activePolygon != null
-                && activePolygon.Material != csgModel.GetDefaultMaterial())
+                && activePolygon.Material != csgModel.buildSettings.DefaultVisualMaterial)
             {
                 for (int i = 0; i < polygons.Length; i++)
                 {

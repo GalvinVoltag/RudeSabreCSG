@@ -67,238 +67,238 @@ namespace Sabresaurus.SabreCSG
 
 
 
-		internal static BuildStatus Build(List<Brush> brushes, 
-			CSGBuildSettings buildSettings,
-			CSGBuildContext.BuildContext buildContext, 
-			Transform rootTransform,
-			MaterialMeshDictionary materialMeshDictionary,
-			bool polygonsRemoved,
-			bool forceRebuild,
-			Action<float> onProgressChange,
-			Action<GameObject, Mesh> onFinalizeVisualMesh,
-			bool multithreaded)
-		{
-			CSGFactory.brushes = brushes;
-			CSGFactory.buildSettings = buildSettings;
-			CSGFactory.buildContext = buildContext;
-			CSGFactory.rootTransform = rootTransform; 
-			CSGFactory.materialMeshDictionary = materialMeshDictionary;
-			CSGFactory.polygonsRemoved = polygonsRemoved;
-			CSGFactory.forceRebuild = forceRebuild;
-			CSGFactory.onProgressChange = onProgressChange;
-			CSGFactory.onFinalizeVisualMesh = onFinalizeVisualMesh;
-			
-			if(buildInProgress)
-			{
-				Debug.LogWarning("Existing build has not completed");
-			}
-
-			if(multithreaded)
-			{
-				readyForFinalize = false;
-				buildInProgress = true;
-				ThreadPool.QueueUserWorkItem(CoreBuild, true);
-				// FinalizeBuild is called by Tick when CoreBuild is complete
-				return BuildStatus.Started;
-			}
-			else
-			{
-				readyForFinalize = false;
-				CoreBuild(null);
-				bool buildOccurred = FinalizeBuild();
-				buildInProgress = false;
-
-				return buildOccurred ? BuildStatus.Complete : BuildStatus.Unnecessary;
-			}
-		}
+		// internal static BuildStatus Build(List<Brush> brushes, 
+		// 	CSGBuildSettings buildSettings,
+		// 	CSGBuildContext.BuildContext buildContext, 
+		// 	Transform rootTransform,
+		// 	MaterialMeshDictionary materialMeshDictionary,
+		// 	bool polygonsRemoved,
+		// 	bool forceRebuild,
+		// 	Action<float> onProgressChange,
+		// 	Action<GameObject, Mesh> onFinalizeVisualMesh,
+		// 	bool multithreaded)
+		// {
+		// 	CSGFactory.brushes = brushes;
+		// 	CSGFactory.buildSettings = buildSettings;
+		// 	CSGFactory.buildContext = buildContext;
+		// 	CSGFactory.rootTransform = rootTransform; 
+		// 	CSGFactory.materialMeshDictionary = materialMeshDictionary;
+		// 	CSGFactory.polygonsRemoved = polygonsRemoved;
+		// 	CSGFactory.forceRebuild = forceRebuild;
+		// 	CSGFactory.onProgressChange = onProgressChange;
+		// 	CSGFactory.onFinalizeVisualMesh = onFinalizeVisualMesh;
+		// 	
+		// 	if(buildInProgress)
+		// 	{
+		// 		Debug.LogWarning("Existing build has not completed");
+		// 	}
+		//
+		// 	if(multithreaded)
+		// 	{
+		// 		readyForFinalize = false;
+		// 		buildInProgress = true;
+		// 		ThreadPool.QueueUserWorkItem(CoreBuild, true);
+		// 		// FinalizeBuild is called by Tick when CoreBuild is complete
+		// 		return BuildStatus.Started;
+		// 	}
+		// 	else
+		// 	{
+		// 		readyForFinalize = false;
+		// 		CoreBuild(null);
+		// 		bool buildOccurred = FinalizeBuild();
+		// 		buildInProgress = false;
+		//
+		// 		return buildOccurred ? BuildStatus.Complete : BuildStatus.Unnecessary;
+		// 	}
+		// }
 		
 		
-		internal static void CoreBuild(object state)
-		{
-			MeshGroupManager.OnFinalizeVisualMesh = onFinalizeVisualMesh;
-
-			if(forceRebuild)
-			{				
-				buildContext.ClearAll();
-				foreach (MeshFilter filter in meshGroup.GetComponentsInChildren<MeshFilter>())
-					UnityEngine.Object.DestroyImmediate(filter.sharedMesh);
-				meshGroup.DestroyChildrenImmediate();
-			}
-
-			buildStartTime = DateTime.Now;
-
-			int brushesToBuild = 0;
-			brushesBuilt = 0;
-
-			BrushCache[] allBrushCaches = new BrushCache[brushes.Count];
-
-			int totalPolygons = 0;
-			for (int i = 0; i < allBrushCaches.Length; i++) 
-			{
-				allBrushCaches[i] = brushes[i].BrushCache;
-				totalPolygons += allBrushCaches[i].Polygons.Length;
-			}
-			
-			// bake indexes
-			// var indexOf = new Dictionary<BrushCache,int>(allBrushCaches.Length);
-			for (int i = 0; i < allBrushCaches.Length; i++) allBrushCaches[i].index = i;
-
-			int polygonUniqueID = 0;
-
-			// Walk through each brush, assigning unique IDs to each polygon (since Unity serialisation will break
-			// references on a recompile, reload etc)
-			for (int i = 0; i < allBrushCaches.Length; i++) 
-			{
-				brushes[i].AssignUniqueIDs(polygonUniqueID);
-			}
-
-			// buildContext.VisualPolygonIndex = newVisualPolygonIndex;
-
-			// Create a list of builders that need to be built
-			// Dictionary<BrushCache, bool> shouldBuildVisible = new Dictionary<BrushCache, bool>();
-			
-			// Todo:
-			// this I believe marks which brushes need rebuilding by setting shouldBuildVisual. 
-			// make sure that happens automatically when changes occur on brushes rather than being tracked here
-			
-			// Dude! What the fuck was that nesting? Ew! Good thing I fixed it for ya.
-			// for (int brushIndex = 0; brushIndex < allBrushCaches.Length; brushIndex++)
-			// {
-			// 	BrushCache currentCache = allBrushCaches[brushIndex];
-			// 	if (allBrushCaches[brushIndex].Built || !brushes[brushIndex].IsVisible) 
-			// 		continue;
-			//
-			// 	if (forceRebuild)
-			// 	{
-			// 		currentCache.shouldBuildVisual = true;
-			// 		brushesToBuild++;
-			// 		continue;
-			// 	}
-			// 	
-			// 	currentCache.shouldBuildVisual = true;
-			// 	brushesToBuild++;
-			//
-			// 	// Mark all the intersecting brushes as needing to build
-			// 	foreach (BrushCache brushCache in allBrushCaches[brushIndex].IntersectingVisualBrushCaches) 
-			// 	{
-			// 		// TODO: This is slower than it needs to be
-			// 		if (brushCache == null) continue;
-			// 		int otherIndex = brushCache.index;
-			// 		if (otherIndex == -1) continue;
-			// 		if (brushCache.shouldBuildVisual || !brushes[otherIndex].IsVisible) 
-			// 			continue;
-			// 		
-			// 		brushCache.shouldBuildVisual = true;
-			// 		brushesToBuild++;
-			//
-			// 		if (brushes[otherIndex].Mode != CSGMode.Subtract) 
-			// 			continue;
-			// 		
-			// 		foreach (BrushCache brushCache2 in allBrushCaches[otherIndex].IntersectingVisualBrushCaches) 
-			// 		{
-			// 			// TODO: This is slower than it needs to be
-			// 			if (brushCache2 == null) continue;
-			// 			int otherIndex2 = brushCache2.index;
-			// 			BrushCache currentCache2 = allBrushCaches[otherIndex2];
-			// 			if (otherIndex2 == -1 || currentCache2.shouldBuildVisual || !brushes[otherIndex2].IsVisible)
-			// 				continue;
-			// 			
-			// 			currentCache2.shouldBuildVisual = true;
-			// 			brushesToBuild++;
-			// 		}
-			// 	}
-			// 	
-			// }
-
-			// foreach (var cache in allBrushCaches)
-			// {
-			// 	if(cache.shouldBuildVisual)
-			// 	{
-			// 		cache.ResetForBuild(newVisualPolygonIndex);
-			// 	}
-			// }
-			bool showProgressBar = false;
-
-			if(DateTime.Now - buildStartTime > new TimeSpan(0,0,1))
-			{
-				showProgressBar = true;
-				if(state == null && onProgressChange != null) // Can only fire on main thread
-				{
-					onProgressChange(0);
-				}
-			}
-
-			
-			Prepare(rootTransform);
-
-			foreach (Transform child in rootTransform)
-			{
-				// if (!allBrushCaches[index].shouldBuildVisual) continue;
-				
-				// BrushCache current = allBrushCaches[index];
-				BrushBase current = child.GetComponent<BrushBase>();
-				if (current == null) continue;
-				
-				if (current.caches == null)
-				{
-					Debug.LogWarning("skipping brush", current);
-					continue;
-				}
-				
-				List<Polygon> builtPolygons = current.Build(out bool changed);
-
-				if (!changed)
-				{
-					if (current.builtMesh != null)
-					{
-						current.builtMesh.transform.localPosition = current.transform.localPosition;
-						current.builtMesh.transform.localRotation = current.transform.localRotation;
-						current.builtMesh.transform.localScale = current.transform.localScale;
-					}
-					continue;
-				}
-				
-				brushesBuilt++;
-				
-				// Can only fire on main thread
-				if (state != null || onProgressChange == null) continue;
-				
-				if(showProgressBar)
-					onProgressChange(brushesBuilt / (float)brushesToBuild);
-				else if(DateTime.Now - buildStartTime > new TimeSpan(0,0,1))
-				{
-					showProgressBar = true;
-					onProgressChange(brushesBuilt / (float)brushesToBuild);
-				}
-
-				if (builtPolygons.Count == 0)
-				{
-					current.DestroyBuiltMesh();
-					continue;
-				}
-            
-				GameObject builtMesh = BuildBrushVisualMesh(current.name, builtPolygons, current.transform);
-				builtMesh.transform.SetParent(meshGroup, false);
-				builtMesh.transform.localPosition = current.transform.localPosition;
-				builtMesh.transform.localRotation = current.transform.localRotation;
-				builtMesh.transform.localScale = current.transform.localScale;
-				if (current.builtMesh != null)
-				{
-					UnityEngine.Object.DestroyImmediate(current.builtMesh.GetComponent<MeshFilter>().sharedMesh);
-					UnityEngine.Object.DestroyImmediate(current.builtMesh.gameObject);
-				}
-				current.builtMesh = builtMesh.transform;
-			}
-			
-			time1 = DateTime.Now;
-
-			// If multithreaded
-			if(state != null)
-			{
-				// All done, tell the main thread to finish the build up
-				readyForFinalize = true;
-			}
-		}
+		// internal static void CoreBuild(object state)
+		// {
+		// 	MeshGroupManager.OnFinalizeVisualMesh = onFinalizeVisualMesh;
+		//
+		// 	if(forceRebuild)
+		// 	{				
+		// 		buildContext.ClearAll();
+		// 		foreach (MeshFilter filter in meshGroup.GetComponentsInChildren<MeshFilter>())
+		// 			UnityEngine.Object.DestroyImmediate(filter.sharedMesh);
+		// 		meshGroup.DestroyChildrenImmediate();
+		// 	}
+		//
+		// 	buildStartTime = DateTime.Now;
+		//
+		// 	int brushesToBuild = 0;
+		// 	brushesBuilt = 0;
+		//
+		// 	BrushCache[] allBrushCaches = new BrushCache[brushes.Count];
+		//
+		// 	int totalPolygons = 0;
+		// 	for (int i = 0; i < allBrushCaches.Length; i++) 
+		// 	{
+		// 		allBrushCaches[i] = brushes[i].BrushCache;
+		// 		totalPolygons += allBrushCaches[i].Polygons.Length;
+		// 	}
+		// 	
+		// 	// bake indexes
+		// 	// var indexOf = new Dictionary<BrushCache,int>(allBrushCaches.Length);
+		// 	for (int i = 0; i < allBrushCaches.Length; i++) allBrushCaches[i].index = i;
+		//
+		// 	int polygonUniqueID = 0;
+		//
+		// 	// Walk through each brush, assigning unique IDs to each polygon (since Unity serialisation will break
+		// 	// references on a recompile, reload etc)
+		// 	for (int i = 0; i < allBrushCaches.Length; i++) 
+		// 	{
+		// 		brushes[i].AssignUniqueIDs(polygonUniqueID);
+		// 	}
+		//
+		// 	// buildContext.VisualPolygonIndex = newVisualPolygonIndex;
+		//
+		// 	// Create a list of builders that need to be built
+		// 	// Dictionary<BrushCache, bool> shouldBuildVisible = new Dictionary<BrushCache, bool>();
+		// 	
+		// 	// Todo:
+		// 	// this I believe marks which brushes need rebuilding by setting shouldBuildVisual. 
+		// 	// make sure that happens automatically when changes occur on brushes rather than being tracked here
+		// 	
+		// 	// Dude! What the fuck was that nesting? Ew! Good thing I fixed it for ya.
+		// 	// for (int brushIndex = 0; brushIndex < allBrushCaches.Length; brushIndex++)
+		// 	// {
+		// 	// 	BrushCache currentCache = allBrushCaches[brushIndex];
+		// 	// 	if (allBrushCaches[brushIndex].Built || !brushes[brushIndex].IsVisible) 
+		// 	// 		continue;
+		// 	//
+		// 	// 	if (forceRebuild)
+		// 	// 	{
+		// 	// 		currentCache.shouldBuildVisual = true;
+		// 	// 		brushesToBuild++;
+		// 	// 		continue;
+		// 	// 	}
+		// 	// 	
+		// 	// 	currentCache.shouldBuildVisual = true;
+		// 	// 	brushesToBuild++;
+		// 	//
+		// 	// 	// Mark all the intersecting brushes as needing to build
+		// 	// 	foreach (BrushCache brushCache in allBrushCaches[brushIndex].IntersectingVisualBrushCaches) 
+		// 	// 	{
+		// 	// 		// TODO: This is slower than it needs to be
+		// 	// 		if (brushCache == null) continue;
+		// 	// 		int otherIndex = brushCache.index;
+		// 	// 		if (otherIndex == -1) continue;
+		// 	// 		if (brushCache.shouldBuildVisual || !brushes[otherIndex].IsVisible) 
+		// 	// 			continue;
+		// 	// 		
+		// 	// 		brushCache.shouldBuildVisual = true;
+		// 	// 		brushesToBuild++;
+		// 	//
+		// 	// 		if (brushes[otherIndex].Mode != CSGMode.Subtract) 
+		// 	// 			continue;
+		// 	// 		
+		// 	// 		foreach (BrushCache brushCache2 in allBrushCaches[otherIndex].IntersectingVisualBrushCaches) 
+		// 	// 		{
+		// 	// 			// TODO: This is slower than it needs to be
+		// 	// 			if (brushCache2 == null) continue;
+		// 	// 			int otherIndex2 = brushCache2.index;
+		// 	// 			BrushCache currentCache2 = allBrushCaches[otherIndex2];
+		// 	// 			if (otherIndex2 == -1 || currentCache2.shouldBuildVisual || !brushes[otherIndex2].IsVisible)
+		// 	// 				continue;
+		// 	// 			
+		// 	// 			currentCache2.shouldBuildVisual = true;
+		// 	// 			brushesToBuild++;
+		// 	// 		}
+		// 	// 	}
+		// 	// 	
+		// 	// }
+		//
+		// 	// foreach (var cache in allBrushCaches)
+		// 	// {
+		// 	// 	if(cache.shouldBuildVisual)
+		// 	// 	{
+		// 	// 		cache.ResetForBuild(newVisualPolygonIndex);
+		// 	// 	}
+		// 	// }
+		// 	bool showProgressBar = false;
+		//
+		// 	if(DateTime.Now - buildStartTime > new TimeSpan(0,0,1))
+		// 	{
+		// 		showProgressBar = true;
+		// 		if(state == null && onProgressChange != null) // Can only fire on main thread
+		// 		{
+		// 			onProgressChange(0);
+		// 		}
+		// 	}
+		//
+		// 	
+		// 	Prepare(rootTransform);
+		//
+		// 	foreach (Transform child in rootTransform)
+		// 	{
+		// 		// if (!allBrushCaches[index].shouldBuildVisual) continue;
+		// 		
+		// 		// BrushCache current = allBrushCaches[index];
+		// 		BrushBase current = child.GetComponent<BrushBase>();
+		// 		if (current == null) continue;
+		// 		
+		// 		if (current.caches == null)
+		// 		{
+		// 			Debug.LogWarning("skipping brush", current);
+		// 			continue;
+		// 		}
+		// 		
+		// 		List<Polygon> builtPolygons = current.Build(out bool changed);
+		//
+		// 		if (!changed)
+		// 		{
+		// 			if (current.builtMesh != null)
+		// 			{
+		// 				current.builtMesh.transform.localPosition = current.transform.localPosition;
+		// 				current.builtMesh.transform.localRotation = current.transform.localRotation;
+		// 				current.builtMesh.transform.localScale = current.transform.localScale;
+		// 			}
+		// 			continue;
+		// 		}
+		// 		
+		// 		brushesBuilt++;
+		// 		
+		// 		// Can only fire on main thread
+		// 		if (state != null || onProgressChange == null) continue;
+		// 		
+		// 		if(showProgressBar)
+		// 			onProgressChange(brushesBuilt / (float)brushesToBuild);
+		// 		else if(DateTime.Now - buildStartTime > new TimeSpan(0,0,1))
+		// 		{
+		// 			showProgressBar = true;
+		// 			onProgressChange(brushesBuilt / (float)brushesToBuild);
+		// 		}
+		//
+		// 		if (builtPolygons.Count == 0)
+		// 		{
+		// 			current.DestroyBuiltMesh();
+		// 			continue;
+		// 		}
+  //           
+		// 		GameObject builtMesh = BuildBrushVisualMesh(current.name, builtPolygons, current.transform);
+		// 		builtMesh.transform.SetParent(meshGroup, false);
+		// 		builtMesh.transform.localPosition = current.transform.localPosition;
+		// 		builtMesh.transform.localRotation = current.transform.localRotation;
+		// 		builtMesh.transform.localScale = current.transform.localScale;
+		// 		if (current.builtMesh != null)
+		// 		{
+		// 			UnityEngine.Object.DestroyImmediate(current.builtMesh.GetComponent<MeshFilter>().sharedMesh);
+		// 			UnityEngine.Object.DestroyImmediate(current.builtMesh.gameObject);
+		// 		}
+		// 		current.builtMesh = builtMesh.transform;
+		// 	}
+		// 	
+		// 	time1 = DateTime.Now;
+		//
+		// 	// If multithreaded
+		// 	if(state != null)
+		// 	{
+		// 		// All done, tell the main thread to finish the build up
+		// 		readyForFinalize = true;
+		// 	}
+		// }
 		
 		/// <summary>
 		/// Subdivide a list of polygons into a brush-axis-aligned grid.
@@ -362,88 +362,88 @@ namespace Sabresaurus.SabreCSG
 		}
 
 		
-		internal static GameObject BuildBrushVisualMesh(string objectName, List<Polygon> polygons, Transform transform)
-		{
-		    // 1. Bucket by material, first-seen order so output is stable
-		    List<Material> materials = new List<Material>();
-		    List<List<Polygon>> buckets = new List<List<Polygon>>();
-		    Dictionary<Material, int> lookup = new Dictionary<Material, int>();
-
-		    for (int i = 0; i < polygons.Count; i++)
-		    {
-		        Material material = polygons[i].Material;
-		        if (material == null) material = buildSettings.DefaultVisualMaterial;
-
-		        int bucket;
-		        if (!lookup.TryGetValue(material, out bucket))
-		        {
-		            bucket = materials.Count;
-		            lookup.Add(material, bucket);
-		            materials.Add(material);
-		            buckets.Add(new List<Polygon>());
-		        }
-		        buckets[bucket].Add(polygons[i]);
-		    }
-
-		    if (materials.Count == 0) return null;   // subtractives, fully carved brushes
-
-		    bool individualVertices = buildSettings.GenerateLightmapUVs;
-
-		    List<Vector3> positions = new List<Vector3>();
-		    List<Vector3> normals = new List<Vector3>();
-		    List<Vector2> uvs = new List<Vector2>();
-		    List<Color32> colors = new List<Color32>();
-		    List<int[]> submeshes = new List<int[]>(materials.Count);
-
-		    foreach (var bucket in buckets)
-		    {
-			    MeshGroupManager.TriangulatePolygons(individualVertices, bucket, out int[] t, out Vector3[] p, out Vector3[] n, out Vector2[] u, out Color32[] c);
-
-			    int vertexOffset = positions.Count;
-			    foreach (var v in p)
-				    positions.Add(transform.InverseTransformPoint(v));
-			    foreach (var nor in n)
-				    normals.Add(transform.InverseTransformDirection(nor)); 
-			    uvs.AddRange(u); colors.AddRange(c);
-
-			    for (int j = 0; j < t.Length; j++) t[j] += vertexOffset;
-			    submeshes.Add(t);
-		    }
-
-		    Mesh mesh = new Mesh();
-		    if (positions.Count > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-
-		    mesh.SetVertices(positions);
-		    mesh.SetNormals(normals);
-		    mesh.SetUVs(0, uvs);
-		    mesh.SetColors(colors);
-
-		    mesh.subMeshCount = submeshes.Count;
-		    for (int i = 0; i < submeshes.Count; i++) mesh.SetTriangles(submeshes[i], i, false);
-
-		    if (buildSettings.GenerateTangents) mesh.GenerateTangents();
-
-		    buildContext.buildMetrics.TotalMeshes++;
-		    buildContext.buildMetrics.TotalVertices += positions.Count;
-		    int triangleCount = 0;
-		    for (int i = 0; i < submeshes.Count; i++) triangleCount += submeshes[i].Length / 3;
-		    buildContext.buildMetrics.TotalTriangles += triangleCount;
-
-		    GameObject newGameObject = new GameObject(objectName);
-		    if (MeshGroupManager.OnFinalizeVisualMesh != null) MeshGroupManager.OnFinalizeVisualMesh(newGameObject, mesh);
-
-		    newGameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
-		    MeshRenderer renderer = newGameObject.AddComponent<MeshRenderer>();
-		    renderer.sharedMaterials = materials.ToArray();
-		    renderer.shadowCastingMode = buildSettings.ShadowCastingMode;
-		    renderer.reflectionProbeUsage = buildSettings.ReflectionProbeUsage;
-		    // newGameObject.transform.SetParent(meshGroupHolder, false);
-
-		    for (int i = 0; i < materials.Count; i++)
-		        materialMeshDictionary.Add(materials[i], mesh, newGameObject);   // Add() already supports many meshes per material
-		    
-		    return newGameObject;
-		}
+		// internal static GameObject BuildBrushVisualMesh(string objectName, List<Polygon> polygons, Transform transform)
+		// {
+		//     // 1. Bucket by material, first-seen order so output is stable
+		//     List<Material> materials = new List<Material>();
+		//     List<List<Polygon>> buckets = new List<List<Polygon>>();
+		//     Dictionary<Material, int> lookup = new Dictionary<Material, int>();
+		//
+		//     for (int i = 0; i < polygons.Count; i++)
+		//     {
+		//         Material material = polygons[i].Material;
+		//         if (material == null) material = buildSettings.DefaultVisualMaterial;
+		//
+		//         int bucket;
+		//         if (!lookup.TryGetValue(material, out bucket))
+		//         {
+		//             bucket = materials.Count;
+		//             lookup.Add(material, bucket);
+		//             materials.Add(material);
+		//             buckets.Add(new List<Polygon>());
+		//         }
+		//         buckets[bucket].Add(polygons[i]);
+		//     }
+		//
+		//     if (materials.Count == 0) return null;   // subtractives, fully carved brushes
+		//
+		//     bool individualVertices = buildSettings.GenerateLightmapUVs;
+		//
+		//     List<Vector3> positions = new List<Vector3>();
+		//     List<Vector3> normals = new List<Vector3>();
+		//     List<Vector2> uvs = new List<Vector2>();
+		//     List<Color32> colors = new List<Color32>();
+		//     List<int[]> submeshes = new List<int[]>(materials.Count);
+		//
+		//     foreach (var bucket in buckets)
+		//     {
+		// 	    MeshGroupManager.TriangulatePolygons(individualVertices, bucket, out int[] t, out Vector3[] p, out Vector3[] n, out Vector2[] u, out Color32[] c);
+		//
+		// 	    int vertexOffset = positions.Count;
+		// 	    foreach (var v in p)
+		// 		    positions.Add(transform.InverseTransformPoint(v));
+		// 	    foreach (var nor in n)
+		// 		    normals.Add(transform.InverseTransformDirection(nor)); 
+		// 	    uvs.AddRange(u); colors.AddRange(c);
+		//
+		// 	    for (int j = 0; j < t.Length; j++) t[j] += vertexOffset;
+		// 	    submeshes.Add(t);
+		//     }
+		//
+		//     Mesh mesh = new Mesh();
+		//     if (positions.Count > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+		//
+		//     mesh.SetVertices(positions);
+		//     mesh.SetNormals(normals);
+		//     mesh.SetUVs(0, uvs);
+		//     mesh.SetColors(colors);
+		//
+		//     mesh.subMeshCount = submeshes.Count;
+		//     for (int i = 0; i < submeshes.Count; i++) mesh.SetTriangles(submeshes[i], i, false);
+		//
+		//     if (buildSettings.GenerateTangents) mesh.GenerateTangents();
+		//
+		//     buildContext.buildMetrics.TotalMeshes++;
+		//     buildContext.buildMetrics.TotalVertices += positions.Count;
+		//     int triangleCount = 0;
+		//     for (int i = 0; i < submeshes.Count; i++) triangleCount += submeshes[i].Length / 3;
+		//     buildContext.buildMetrics.TotalTriangles += triangleCount;
+		//
+		//     GameObject newGameObject = new GameObject(objectName);
+		//     if (MeshGroupManager.OnFinalizeVisualMesh != null) MeshGroupManager.OnFinalizeVisualMesh(newGameObject, mesh);
+		//
+		//     newGameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+		//     MeshRenderer renderer = newGameObject.AddComponent<MeshRenderer>();
+		//     renderer.sharedMaterials = materials.ToArray();
+		//     renderer.shadowCastingMode = buildSettings.ShadowCastingMode;
+		//     renderer.reflectionProbeUsage = buildSettings.ReflectionProbeUsage;
+		//     // newGameObject.transform.SetParent(meshGroupHolder, false);
+		//
+		//     for (int i = 0; i < materials.Count; i++)
+		//         materialMeshDictionary.Add(materials[i], mesh, newGameObject);   // Add() already supports many meshes per material
+		//     
+		//     return newGameObject;
+		// }
 
 		// internal static bool FinalizeBuild()
 		// {
@@ -493,26 +493,26 @@ namespace Sabresaurus.SabreCSG
        
             
 
-            public static GameObject CreateMaterialMesh(CSGModel root, Material material, Mesh mesh)
-            {
-                // meshGroup = rootTransform.Find("MeshGroup");
-                // // Create a grouping object which will act as a parent for all the per material meshes
-                // if (meshGroup == null)
-                // {
-                //     meshGroup = new GameObject("MeshGroup").transform;
-                //     meshGroup.parent = rootTransform;
-                // }
-            
-                GameObject materialMesh = new GameObject("MaterialMesh", typeof(MeshFilter), typeof(MeshRenderer));
-                materialMesh.transform.SetParent(root.meshGroup, false);
-            
-                // Set the mesh to be rendered
-                materialMesh.GetComponent<MeshFilter>().sharedMesh = mesh;
-            
-                materialMesh.GetComponent<Renderer>().material = material;
-            
-                return materialMesh;
-            }
+        public static GameObject CreateMaterialMesh(CSGModel root, Material material, Mesh mesh)
+        {
+            // meshGroup = rootTransform.Find("MeshGroup");
+            // // Create a grouping object which will act as a parent for all the per material meshes
+            // if (meshGroup == null)
+            // {
+            //     meshGroup = new GameObject("MeshGroup").transform;
+            //     meshGroup.parent = rootTransform;
+            // }
+        
+            GameObject materialMesh = new GameObject("MaterialMesh", typeof(MeshFilter), typeof(MeshRenderer));
+            materialMesh.transform.SetParent(root.meshGroup, false);
+        
+            // Set the mesh to be rendered
+            materialMesh.GetComponent<MeshFilter>().sharedMesh = mesh;
+        
+            materialMesh.GetComponent<Renderer>().material = material;
+        
+            return materialMesh;
+        }
 	    
     }
 }

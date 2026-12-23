@@ -90,7 +90,20 @@ namespace Sabresaurus.SabreCSG
         public ShadowCastingMode ShadowCastingMode = ShadowCastingMode.TwoSided;
         public ReflectionProbeUsage ReflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
         
-        public Material DefaultVisualMaterial = null;
+        protected const string DEFAULT_FALLBACK_MATERIAL_PATH = "Materials/Default_Map";
+        
+        
+        public Material _defaultVisualMaterial = null;
+        public Material DefaultVisualMaterial
+        {
+            get
+            {
+                if (_defaultVisualMaterial != null) return _defaultVisualMaterial;
+                // To allow users to move the SabreCSG folder, we must base the material loading on the asset path
+                return AssetDatabase.LoadMainAssetAtPath(CSGModel.GetSabreCSGPath() + "Resources/" + DEFAULT_FALLBACK_MATERIAL_PATH + ".mat") as Material;
+                
+            }
+        }
 
         [HideInInspector]
         public bool IsBuilt = false; // Only really relevant to last build settings

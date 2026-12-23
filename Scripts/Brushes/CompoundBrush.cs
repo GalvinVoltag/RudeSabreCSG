@@ -18,7 +18,7 @@ namespace Sabresaurus.SabreCSG
 
         protected List<PrimitiveBrush> generatedBrushes = new List<PrimitiveBrush>();
 
-		private CSGModelBase parentCsgModel;
+		// private CSGModel parentCsgModel;
 
 		// Derived compound brushes should define how many brushes they have
 		public abstract int BrushCount
@@ -41,22 +41,47 @@ namespace Sabresaurus.SabreCSG
 			if (!changed) return generatedPolygons;
 			return ApplyModifiers(generatedPolygons);
 		}
-
-		/// <summary>
-		/// Get the CSG Model that the brush is under
-		/// </summary>
-		/// <returns>The CSG Model.</returns>
-		public CSGModelBase GetCSGModel()
+		
+		public static GameObject Create(CSGModel csgModel, Type compoundBrushType, Vector3 localPosition, Vector3 localSize = default(Vector3), Quaternion localRotation = default(Quaternion), Material material = null, CSGMode csgMode = CSGMode.Add, string brushName = null)
 		{
-			if (parentCsgModel == null)
+			// Make sure we're actually being asked to create a compound brush
+			if (!typeof(CompoundBrush).IsAssignableFrom(compoundBrushType))
 			{
-				CSGModelBase[] models = transform.GetComponentsInParent<CSGModelBase>(true);
-				if(models.Length > 0)
-				{
-					parentCsgModel = models[0];
-				}
+				throw new ArgumentException("Specified type must be derived from CompoundBrush");
 			}
-			return parentCsgModel;
+        
+			GameObject brushObject;
+			if (!string.IsNullOrEmpty(brushName))
+			{
+				brushObject = new GameObject(brushName);
+			}
+			else
+			{
+				brushObject = new GameObject("");
+			}
+        
+			brushObject.transform.localScale = csgModel.transform.lossyScale;
+			brushObject.transform.parent = csgModel.transform;
+			brushObject.transform.localPosition = localPosition;
+			if (localRotation != default(Quaternion))
+			{
+				brushObject.transform.localRotation = localRotation;
+			}
+			CompoundBrush compoundBrush = (CompoundBrush)brushObject.AddComponent(compoundBrushType);
+			compoundBrush.Mode = csgMode;
+			compoundBrush.Invalidate(true);
+			//			if(localSize != default(Vector3)
+			//				&& localSize != new Vector3(2,2,2))
+			//			{
+			//				BrushUtility.Resize(compoundBrush, localSize);
+			//			}
+        
+			if (material != null)
+			{
+				//				SurfaceUtility.SetAllPolygonsMaterials(compoundBrush, material);
+			}
+        
+			return brushObject;
 		}
 
         /// <summary>
@@ -257,7 +282,7 @@ namespace Sabresaurus.SabreCSG
 
         public virtual PrimitiveBrush CreateBrush()
 		{
-			return GetCSGModel().CreateBrush(PrimitiveBrushType.Cube, Vector3.zero, Vector3.one).GetComponent<PrimitiveBrush>();
+			return PrimitiveBrush.Create(GetCSGModel(), PrimitiveBrushType.Cube, Vector3.zero, Vector3.one).GetComponent<PrimitiveBrush>();
 		}
 
 		public override void OnUndoRedoPerformed ()

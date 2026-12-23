@@ -15,7 +15,7 @@ namespace Sabresaurus.SabreCSG
     // [ExecuteInEditMode]
     // public class CSGModelBase : MonoBehaviour
     // {
-    //     public const string VERSION_STRING = "R2.0.0-rc22";
+    //     
     //
     //
     //     /// <summary>
@@ -24,27 +24,7 @@ namespace Sabresaurus.SabreCSG
     //     /// </summary>
     //     private int updateCounter = 0;
     //
-    //     /// <summary>
-    //     /// Begin a very large and extreme scene update where you plan to add hundreds of brushes.
-    //     /// This will skip several (usually important) methods related to brush tracking until the
-    //     /// update has completed to prevent exponential slowdown.
-    //     /// <para>This is a hack! It does not fix the underlying cause of a too slow tracking method!</para>
-    //     /// </summary>
-    //     internal void BeginUpdate()
-    //     {
-    //         updateCounter++;
-    //     }
-    //
-    //     /// <summary>
-    //     /// Ends a very large and extreme scene update where several hundred brushes were added to the scene.
-    //     /// <para>This is a hack! It does not fix the underlying cause of a too slow tracking method!</para>
-    //     /// </summary>
-    //     internal void EndUpdate()
-    //     {
-    //         updateCounter--;
-    //         if (updateCounter < 0) updateCounter = 0;
-    //         // todo: it seems the update call in new primitive brushes tracks them for us. this works with level importers but perhaps not in all cases.
-    //     }
+   
     //
     //     /// <summary>
     //     /// Gets a value indicating whether a very large scene update is currently occuring.
@@ -77,42 +57,9 @@ namespace Sabresaurus.SabreCSG
     //         }
     //     }
     //
-    //     public PolygonEntry GetVisualPolygonEntry(int index)
-    //     {
-    //         int entryCount = BuildContext.VisualPolygonIndex.Length;
+    
     //
-    //         if (entryCount == 0 || index >= entryCount || index < 0)
-    //         {
-    //             // Return null if no polygons have been built or the index is out of range
-    //             return null;
-    //         }
-    //         else
-    //         {
-    //             return BuildContext.VisualPolygonIndex[index];
-    //         }
-    //     }
-    //
-    //     public bool LastBuildHadTangents
-    //     {
-    //         get
-    //         {
-    //             return lastBuildSettings.GenerateTangents;
-    //         }
-    //     }
-    //
-    //     /// <summary>
-    //     /// Get the list of brushes the CSG Model knows about
-    //     /// </summary>
-    //     /// <returns>List of brushes.</returns>
-    //     public List<Brush> GetBrushes()
-    //     {
-    //         return brushes;
-    //     }
-    //
-    //     private void Awake()
-    //     {
-    //         SetUpBuildContext();
-    //     }
+    
     //
     //     
     //
@@ -187,10 +134,7 @@ namespace Sabresaurus.SabreCSG
     //         }
     //     }
     //
-    //     public void OnBrushDisabled(PrimitiveBrush brush)
-    //     {
-    //         polygonsRemoved = true;
-    //     }
+    
     //
     //     public virtual bool AreBrushesVisible
     //     {
@@ -201,150 +145,15 @@ namespace Sabresaurus.SabreCSG
     //     }
     //     
     //
-    //     public Polygon RaycastBuiltPolygons(Ray ray, out float distance, out Brush brush)
-    //     {
-    //         brush = null;
-    //         distance = float.MaxValue;
+    //     
     //
-    //         if (brushes == null || brushes.Count == 0)
-    //             return null;
+    
     //
-    //         foreach (Brush B in brushes)
-    //         {
-    //             if (!B || !B.IsVisible || !B.gameObject.activeInHierarchy)
-    //                 continue;
+    
     //
-    //             if (!B.BrushCache.Bounds.IntersectRay(ray, out var dist))
-    //                 continue;
+    
     //
-    //             if (dist > distance)
-    //                 continue;
-    //
-    //             distance = dist;
-    //             brush = B;
-    //         }
-    //
-    //         if (brush == null) return null;
-    //         return GeometryHelper.RaycastPolygons(brush.BrushCache.builtVisualPolygons, ray, out distance);
-    //
-    //     }
-    //
-    //     public List<PolygonRaycastHit> RaycastBuiltPolygonsAll(Ray ray)
-    //     {
-    //         if (brushes == null || brushes.Count == 0) return null;
-    //         
-    //         List<PolygonRaycastHit> results = new List<PolygonRaycastHit>();
-    //
-    //         foreach (var B in brushes)
-    //         {
-    //             if (!B || !B.IsVisible || !B.gameObject.activeInHierarchy)
-    //                 continue;
-    //
-    //             if (B.BrushCache.Bounds.IntersectRay(ray, out var dist))
-    //                 results.AddRange(GeometryHelper.RaycastPolygonsAll(B.BrushCache.builtVisualPolygons, ray));
-    //         }
-    //
-    //         if (results.Count == 0) return null;
-    //
-    //         return results;
-    //     }
-    //
-    //     public Brush FindBrushFromPolygon(Polygon sourcePolygon)
-    //     {
-    //         // Find which brush contains the source polygon
-    //         for (int i = 0; i < brushes.Count; i++)
-    //         {
-    //             if (brushes[i] != null)
-    //             {
-    //                 if (Array.IndexOf(brushes[i].GetPolygonIDs(), sourcePolygon.UniqueIndex) != -1)
-    //                 {
-    //                     return brushes[i];
-    //                 }
-    //             }
-    //         }
-    //
-    //         // None found
-    //         return null;
-    //     }
-    //
-    //     // Consider getting rid of this accessor!
-    //     public List<Polygon> VisualPolygons
-    //     {
-    //         get
-    //         {
-    //             return BuildContext.VisualPolygons;
-    //         }
-    //     }
-    //
-    //     public List<Polygon> GetAllSourcePolygons()
-    //     {
-    //         // Find the source polygon unique indexes of all the visual polygons
-    //         List<Polygon> visualPolygons = BuildContext.VisualPolygons;
-    //         List<int> visualPolygonIndexes = new List<int>();
-    //
-    //         for (int i = 0; i < visualPolygons.Count; i++)
-    //         {
-    //             if (!visualPolygonIndexes.Contains(visualPolygons[i].UniqueIndex))
-    //             {
-    //                 visualPolygonIndexes.Add(visualPolygons[i].UniqueIndex);
-    //             }
-    //         }
-    //
-    //         List<Polygon> sourcePolygons = new List<Polygon>(visualPolygonIndexes.Count);
-    //
-    //         for (int i = 0; i < visualPolygonIndexes.Count; i++)
-    //         {
-    //             Polygon sourcePolygon = GetSourcePolygon(visualPolygonIndexes[i]);
-    //             sourcePolygons.Add(sourcePolygon);
-    //         }
-    //         return sourcePolygons;
-    //     }
-    //
-    //     public Polygon[] BuiltPolygonsByIndex(int uniquePolygonIndex)
-    //     {
-    //         //			if(CurrentSettings.NewBuildEngine)
-    //         //			{
-    //         //				// TODO: Optimise this once Nova 1 is removed
-    //         //				List<Polygon> foundPolygons = new List<Polygon>();
-    //         //				for (int i = 0; i < brushes.Count; i++)
-    //         //				{
-    //         //					if(brushes[i] != null)
-    //         //					{
-    //         //						List<Polygon> brushPolygons = brushes[i].BrushCache.BuiltPolygons;
-    //         //						for (int j = 0; j < brushPolygons.Count; j++)
-    //         //						{
-    //         //							if(brushPolygons[j].UniqueIndex == uniquePolygonIndex)
-    //         //							{
-    //         //								foundPolygons.Add(brushPolygons[j]);
-    //         //							}
-    //         //						}
-    //         //					}
-    //         //				}
-    //         //				return foundPolygons.ToArray();
-    //         //			}
-    //         //			else
-    //         {
-    //             if (BuildContext == null || BuildContext.VisualPolygons == null)
-    //             {
-    //                 return new Polygon[0];
-    //             }
-    //
-    //             List<Polygon> matchedPolygons = new List<Polygon>();
-    //
-    //             // Match all the polygons with the same index that are built
-    //             for (int i = 0; i < BuildContext.VisualPolygons.Count; i++)
-    //             {
-    //                 Polygon poly = BuildContext.VisualPolygons[i];
-    //
-    //                 if (poly.UniqueIndex == uniquePolygonIndex && !poly.ExcludeFromFinal)
-    //                 {
-    //                     matchedPolygons.Add(poly);
-    //                 }
-    //             }
-    //
-    //             return matchedPolygons.ToArray();
-    //         }
-    //     }
+    
     //
     //     
     //
@@ -352,88 +161,9 @@ namespace Sabresaurus.SabreCSG
     //
     //     
     //
-    //     public GameObject CreateCompoundBrush<T>(Vector3 localPosition, Vector3 localSize = default(Vector3), Quaternion localRotation = default(Quaternion), Material material = null, CSGMode csgMode = CSGMode.Add, string brushName = null) where T : CompoundBrush
-    //     {
-    //         return CreateCompoundBrush(typeof(T), localPosition, localSize, localRotation, material, csgMode, brushName);
-    //     }
+
     //
-    //     public GameObject CreateCompoundBrush(Type compoundBrushType, Vector3 localPosition, Vector3 localSize = default(Vector3), Quaternion localRotation = default(Quaternion), Material material = null, CSGMode csgMode = CSGMode.Add, string brushName = null)
-    //     {
-    //         // Make sure we're actually being asked to create a compound brush
-    //         if (!typeof(CompoundBrush).IsAssignableFrom(compoundBrushType))
-    //         {
-    //             throw new ArgumentException("Specified type must be derived from CompoundBrush");
-    //         }
-    //
-    //         GameObject brushObject;
-    //         if (!string.IsNullOrEmpty(brushName))
-    //         {
-    //             brushObject = new GameObject(brushName);
-    //         }
-    //         else
-    //         {
-    //             brushObject = new GameObject("");
-    //         }
-    //
-    //         brushObject.transform.localScale = this.transform.lossyScale;
-    //         brushObject.transform.parent = this.transform;
-    //         brushObject.transform.localPosition = localPosition;
-    //         if (localRotation != default(Quaternion))
-    //         {
-    //             brushObject.transform.localRotation = localRotation;
-    //         }
-    //         CompoundBrush compoundBrush = (CompoundBrush)brushObject.AddComponent(compoundBrushType);
-    //         compoundBrush.Mode = csgMode;
-    //         compoundBrush.Invalidate(true);
-    //         //			if(localSize != default(Vector3)
-    //         //				&& localSize != new Vector3(2,2,2))
-    //         //			{
-    //         //				BrushUtility.Resize(compoundBrush, localSize);
-    //         //			}
-    //
-    //         if (material != null)
-    //         {
-    //             //				SurfaceUtility.SetAllPolygonsMaterials(compoundBrush, material);
-    //         }
-    //
-    //         return brushObject;
-    //     }
-    //
-    //     /// <summary>
-    //     /// Create a brush at the origin using a specified set of polygons
-    //     /// </summary>
-    //     /// <returns>The custom brush game object.</returns>
-    //     /// <param name="polygons">Polygons.</param>
-    //     public GameObject CreateCustomBrush(Polygon[] polygons)
-    //     {
-    //         GameObject brushObject = new GameObject("");
-    //         brushObject.transform.parent = this.transform;
-    //         PrimitiveBrush primitiveBrush = brushObject.AddComponent<PrimitiveBrush>();
-    //         primitiveBrush.SetPolygons(polygons, true);
-    //
-    //         return brushObject;
-    //     }
-    //
-    //     public Polygon GetSourcePolygon(int uniqueIndex)
-    //     {
-    //         for (int i = 0; i < brushes.Count; i++)
-    //         {
-    //             if (brushes[i] != null)
-    //             {
-    //                 Polygon[] polygons = brushes[i].GetPolygons();
-    //                 for (int j = 0; j < polygons.Length; j++)
-    //                 {
-    //                     if (polygons[j].UniqueIndex == uniqueIndex)
-    //                     {
-    //                         return polygons[j];
-    //                     }
-    //                 }
-    //             }
-    //         }
-    //
-    //         // None found
-    //         return null;
-    //     }
+    
     //
     //     public Transform GetMeshGroupTransform()
     //     {
@@ -441,18 +171,7 @@ namespace Sabresaurus.SabreCSG
     //         return meshGroup;
     //     }
     //
-    //     public void RefreshMeshGroup()
-    //     {
-    //         // For some reason mesh colliders don't update when you change the mesh, you have to flush them by
-    //         // either setting the mesh null and resetting it, or turning the object off and on again
-    //         Transform meshGroup = GetMeshGroupTransform();
-    //
-    //         if (meshGroup != null && meshGroup.gameObject.activeInHierarchy)
-    //         {
-    //             meshGroup.gameObject.SetActive(false);
-    //             meshGroup.gameObject.SetActive(true);
-    //         }
-    //     }
+    
     //
     //     public virtual void OnBuildProgressChanged(float progress)
     //     {
@@ -462,10 +181,7 @@ namespace Sabresaurus.SabreCSG
     //     {
     //     }
     //
-    //     public void NotifyPolygonsRemoved()
-    //     {
-    //         polygonsRemoved = true;
-    //     }
+    
     //
     //     
     //
