@@ -539,12 +539,16 @@ namespace Sabresaurus.SabreCSG
             materialMeshDictionary.Clear();
             
             int polygonUniqueID = 0;
+            bool shouldRebuild = false;
             for (int i = 0; i < brushes.Count; i++) 
             {
                 brushes[i].BrushCache.index = i; // set brush index
                 polygonUniqueID += brushes[i].AssignUniqueIDs(polygonUniqueID); // set unique indexes
+                if (brushes[i].BrushCache.shouldBuildVisual) shouldRebuild = true;
             }
 
+            if (!shouldRebuild) return;
+            
             // can be multithreaded with Multithreaded.For idk
             for (int i=0; i<transform.childCount; i++)
             {
@@ -2094,22 +2098,18 @@ namespace Sabresaurus.SabreCSG
         }
         
         public Brush FindBrushFromPolygon(Polygon sourcePolygon)
+        {
+            // Find which brush contains the source polygon
+            foreach (var brush in brushes)
             {
-                // Find which brush contains the source polygon
-                for (int i = 0; i < brushes.Count; i++)
-                {
-                    if (brushes[i] != null)
-                    {
-                        if (Array.IndexOf(brushes[i].GetPolygonIDs(), sourcePolygon.UniqueIndex) != -1)
-                        {
-                            return brushes[i];
-                        }
-                    }
-                }
-            
-                // None found
-                return null;
+                if (brush == null) continue;
+                if (Array.IndexOf(brush.GetPolygonIDs(), sourcePolygon.UniqueIndex) != -1)
+                    return brush;
             }
+
+            // None found
+            return null;
+        }
         
         public Polygon GetSourcePolygon(int uniqueIndex)
         {

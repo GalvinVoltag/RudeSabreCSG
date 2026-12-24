@@ -98,11 +98,14 @@ namespace Sabresaurus.SabreCSG
         {
             get
             {
-                if (_defaultVisualMaterial != null) return _defaultVisualMaterial;
                 // To allow users to move the SabreCSG folder, we must base the material loading on the asset path
-                return AssetDatabase.LoadMainAssetAtPath(CSGModel.GetSabreCSGPath() + "Resources/" + DEFAULT_FALLBACK_MATERIAL_PATH + ".mat") as Material;
+                if (_defaultVisualMaterial == null) 
+                    _defaultVisualMaterial  = AssetDatabase.LoadMainAssetAtPath(CSGModel.GetSabreCSGPath() + 
+                        "Resources/" + DEFAULT_FALLBACK_MATERIAL_PATH + ".mat") as Material;
                 
+                return _defaultVisualMaterial;
             }
+            set => _defaultVisualMaterial = value;
         }
 
         [HideInInspector]

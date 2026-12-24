@@ -13,7 +13,6 @@ namespace Sabresaurus.SabreCSG
         // Build settings for the next build
 
         private SerializedProperty generateTangentsProperty;
-        private SerializedProperty meshSplitModeProperty;
         private SerializedProperty saveMeshesAsAssetsProperty;
         private SerializedProperty generateLightmapUVsProperty;
         private SerializedProperty subdivideVisualMeshProperty;
@@ -79,7 +78,6 @@ namespace Sabresaurus.SabreCSG
             
             // Build settings for the next build
             generateTangentsProperty = serializedObject.FindProperty("buildSettings.GenerateTangents");
-            meshSplitModeProperty = serializedObject.FindProperty("buildSettings.MeshSplitMode");
             saveMeshesAsAssetsProperty = serializedObject.FindProperty("buildSettings.SaveMeshesAsAssets");
             generateLightmapUVsProperty = serializedObject.FindProperty("buildSettings.GenerateLightmapUVs");
             subdivideVisualMeshProperty = serializedObject.FindProperty("buildSettings.SubdivideVisualMesh");
@@ -118,7 +116,6 @@ namespace Sabresaurus.SabreCSG
                 EditorGUIUtility.labelWidth = 160;
                 
                 EditorGUILayout.PropertyField(generateTangentsProperty, new GUIContent("Generate Tangents"));
-                EditorGUILayout.PropertyField(meshSplitModeProperty, new GUIContent("Mesh Split Mode", "How the built geometry is divided into meshes. Every mesh still uses a single material."));
 
                 EditorGUILayout.PropertyField(generateLightmapUVsProperty, new GUIContent("Generate Lightmap UVs"));
                 EditorGUIUtility.labelWidth = 125;
