@@ -1125,14 +1125,13 @@ namespace Sabresaurus.SabreCSG
         public override int AssignUniqueIDs(int startingIndex)
         {
             for (int i = 0; i < sourcePolygons.Length; i++)
-            {
-                int uniqueIndex = startingIndex + i;
-                sourcePolygons[i].UniqueIndex = uniqueIndex;
-            }
+                sourcePolygons[i].UniqueIndex = startingIndex + i;
 
-            int assignedCount = sourcePolygons.Length;
-
-            return assignedCount;
+            if (_cache != null && _cache.Polygons != null)
+                for (int i = 0; i < _cache.Polygons.Length; i++)
+                    _cache.Polygons[i].UniqueIndex = startingIndex + i;
+            
+            return sourcePolygons.Length;
         }
 
         /// <summary>

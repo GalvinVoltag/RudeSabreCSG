@@ -527,7 +527,6 @@ namespace Sabresaurus.SabreCSG
             // Make sure the build context has been initialized.
             if (buildContext == null)
                 buildContext = BuildContext;
-            buildContext.ClearAll();
             
             if(forceRebuild)
             {				
@@ -601,6 +600,15 @@ namespace Sabresaurus.SabreCSG
             }
 
             OnBuildComplete();
+            
+            // clear context before populating it
+            buildContext.ClearAll();
+            
+            foreach (var brush in brushes)
+                if (brush != null && brush.Cache != null)
+                    buildContext.SetVisualMapping(brush, brush.Cache.BuiltVisualPolygons);
+            
+            buildContext.WriteVisualMappings();
         }
         
         [SerializeField, HideInInspector]
