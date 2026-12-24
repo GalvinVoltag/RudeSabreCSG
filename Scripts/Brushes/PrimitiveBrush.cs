@@ -132,9 +132,6 @@ namespace Sabresaurus.SabreCSG
         private int cachedInstanceID = 0;
         
         [SerializeField]
-        private WorldTransformData cachedWorldTransform;
-
-        [SerializeField]
         private int objectVersionSerialized;
 
         private int objectVersionUnserialized;
@@ -241,7 +238,7 @@ namespace Sabresaurus.SabreCSG
         // basic idea is, after all the splits if a polygon is behind all, then
         // it is definitely inside the brush
         // todo: decide what to do with subtractive brushes. Enough procrastination of implementation.
-        // this seems fast enough, optimization is not much of a problem here per se.
+        // this seems fast enough, optimization is not much of a problem here, so to speak.
         public override List<Polygon> Build(out bool changed)
         {
             changed = false;
@@ -251,137 +248,134 @@ namespace Sabresaurus.SabreCSG
             if (!isActiveAndEnabled)
                 DestroyBuiltMesh();
 
-            foreach (BrushCache cache in caches)
-                if (cache.shouldBuildVisual)
-                    changed = true;
+            if (_cache.shouldBuildVisual)
+                changed = true;
 
             if (!changed)
             {
                 return generatedPolygonsCache;
             }
 
-            foreach (BrushCache cache in caches)
-            {
-                if (!cache.shouldBuildVisual) {
-                    generatedPolygons.AddRange(cache.builtVisualPolygons);
-                    continue; 
-                }
-                
-                
-			    foreach (var sourcePolygon in cache.Polygons)
-                    generatedPolygons.Add(sourcePolygon.DeepCopy());
-                // Idk if this allocates memory, and if there is a way to do the same without
-			    HashSet<Polygon> polygonsToRemove = new HashSet<Polygon>();
-                
-			    
-			    foreach (var intersectingCache in cache.IntersectingVisualBrushCaches)
-			    {
-				    // CrossMatch<Polygon, Polygon> intersectors = new CrossMatch<Polygon, Polygon>(intersectingCache.Polygons, builtPolygons);
+            
+            if (!_cache.shouldBuildVisual) {
+                generatedPolygons.AddRange(_cache.builtVisualPolygons);
+            }
+            
+            
+			foreach (var sourcePolygon in _cache.Polygons)
+                generatedPolygons.Add(sourcePolygon.DeepCopy());
+            // Idk if this allocates memory, and if there is a way to do the same without
+			HashSet<Polygon> polygonsToRemove = new HashSet<Polygon>();
+            
+			
+			foreach (var intersectingCache in _cache.IntersectingVisualBrushCaches)
+			{
+				// CrossMatch<Polygon, Polygon> intersectors = new CrossMatch<Polygon, Polygon>(intersectingCache.Polygons, builtPolygons);
 
-                    int splitCount = 0;
+                int splitCount = 0;
+                
+				if (intersectingCache.Mode == CSGMode.Subtract && intersectingCache.index < _cache.index)
+					continue;
+
+				// subtractive brush should always start from source polygons... maybe?
+				// intersecting two brushes remove all faces in subtractive brushes.
+				for (int i=0; i < generatedPolygons.Count; i++)
+				{
+                    if (splitCount++ > 60480)
+                    {
+                        Debug.LogError("Reached split limit", this);
+                        break;
+                    }
+					Polygon polygon = generatedPolygons[i];
                     
-				    if (intersectingCache.Mode == CSGMode.Subtract && intersectingCache.index < cache.index)
-					    continue;
-
-				    // subtractive brush should always start from source polygons... maybe?
-				    // intersecting two brushes remove all faces in subtractive brushes.
-				    for (int i=0; i < generatedPolygons.Count; i++)
-				    {
+					foreach (var intersectingPolygon in intersectingCache.Polygons)
+                    {
                         if (splitCount++ > 60480)
                         {
                             Debug.LogError("Reached split limit", this);
                             break;
                         }
-					    Polygon polygon = generatedPolygons[i];
                         
-					    foreach (var intersectingPolygon in intersectingCache.Polygons)
+                        Polygon.PolygonPlaneRelation test =
+                            Polygon.TestPolygonAgainstPlane(
+                                intersectingPolygon, polygon.Plane, false);
+
+                        // hole in coplanar faces place
+                        if (test == Polygon.PolygonPlaneRelation.Coplanar)
                         {
-                            if (splitCount++ > 60480)
-                            {
-                                Debug.LogError("Reached split limit", this);
-                                break;
-                            }
-                            
-                            Polygon.PolygonPlaneRelation test =
-                                Polygon.TestPolygonAgainstPlane(
-                                    intersectingPolygon, polygon.Plane, false);
-
-                            // hole in coplanar faces place
-                            if (test == Polygon.PolygonPlaneRelation.Coplanar)
-                            {
-                                if (Vector3.Distance(polygon.Plane.normal, intersectingPolygon.Plane.normal) < MathHelper.EPSILON_3)
-                                    if (intersectingCache.index < cache.index)
-                                        continue;
-
-                                if (!Polygon.SplitByCoplanar(polygon, intersectingPolygon, out Polygon inside,
-                                        out List<Polygon> outside))
+                            if (Vector3.Distance(polygon.Plane.normal, intersectingPolygon.Plane.normal) < MathHelper.EPSILON_3)
+                                if (intersectingCache.index < _cache.index)
                                     continue;
-                                
-                                if (outside.Count > 0)
-                                    generatedPolygons.AddRange(outside);
-                                generatedPolygons.RemoveAt(i);
-                                i--;
-                                break;
-                            }
-                            
-                            if (test != Polygon.PolygonPlaneRelation.Spanning || !Polygon.Hitting(intersectingPolygon, polygon, 0.001f))
-                                continue;
-					    
-                            if (!Polygon.SplitByPlane(polygon, 
-                                    out Polygon front, 
-                                    out Polygon back, 
-                                    out _, out _,
-                                    intersectingPolygon.Plane))
-                                continue;
 
-                            if (front.Vertices.Length < 3) {
-                                // polygonsToRemove.Add(polygon);
+                            if (!Polygon.SplitByCoplanar(polygon, intersectingPolygon, out Polygon inside,
+                                    out List<Polygon> outside))
                                 continue;
-                            }
-                            if (back.Vertices.Length < 3)
-                                continue;
-					    
-                            generatedPolygons.Add(front);
-                            generatedPolygons[i] = back;
-					    
-                            polygonsToRemove.Remove(polygon);
-                            polygonsToRemove.Add(back);	
+                            
+                            if (outside.Count > 0)
+                                generatedPolygons.AddRange(outside);
+                            generatedPolygons.RemoveAt(i);
                             i--;
                             break;
                         }
-				    }
+                        
+                        if (test != Polygon.PolygonPlaneRelation.Spanning || !Polygon.Hitting(intersectingPolygon, polygon, 0.001f))
+                            continue;
+					
+                        if (!Polygon.SplitByPlane(polygon, 
+                                out Polygon front, 
+                                out Polygon back, 
+                                out _, out _,
+                                intersectingPolygon.Plane))
+                            continue;
 
-				    if (cache.Mode == CSGMode.Add)
-				    {
-					    for (int i=generatedPolygons.Count-1; i>=0; i--)
-					    {
-						    Polygon polygon = generatedPolygons[i];
-						    if (polygonsToRemove.Contains(polygon))
-							    generatedPolygons.RemoveAt(i);
-					    }
-					    polygonsToRemove.Clear();
-				    }
-			    }
-			    
-			    if (cache.Mode == CSGMode.Subtract) {
-				    for (int i=generatedPolygons.Count-1; i>=0; i--)
-				    {
-					    Polygon polygon = generatedPolygons[i];
-					    if (!polygonsToRemove.Contains(polygon))
-						    generatedPolygons.RemoveAt(i);
-					    else
-						    generatedPolygons[i].Flip();
-				    }
-				    polygonsToRemove.Clear();
-			    }
-                
-                
-                // CSGFactory.buildContext.SetVisualMapping(this, generatedPolygons);
-                cache.SetVisualBuiltPolygons(generatedPolygons);
-                cache.SetBuilt();
-                cache.shouldBuildVisual = false;
-                changed = true;
-            }
+                        if (front.Vertices.Length < 3) {
+                            // polygonsToRemove.Add(polygon);
+                            continue;
+                        }
+                        if (back.Vertices.Length < 3)
+                            continue;
+					
+                        generatedPolygons.Add(front);
+                        generatedPolygons[i] = back;
+					
+                        polygonsToRemove.Remove(polygon);
+                        polygonsToRemove.Add(back);	
+                        i--;
+                        break;
+                    }
+				}
+
+				if (_cache.Mode == CSGMode.Add)
+				{
+					for (int i=generatedPolygons.Count-1; i>=0; i--)
+					{
+						Polygon polygon = generatedPolygons[i];
+						if (polygonsToRemove.Contains(polygon))
+							generatedPolygons.RemoveAt(i);
+					}
+					polygonsToRemove.Clear();
+				}
+			}
+			
+			if (_cache.Mode == CSGMode.Subtract) {
+				for (int i=generatedPolygons.Count-1; i>=0; i--)
+				{
+					Polygon polygon = generatedPolygons[i];
+					if (!polygonsToRemove.Contains(polygon))
+						generatedPolygons.RemoveAt(i);
+					else
+						generatedPolygons[i].Flip();
+				}
+				polygonsToRemove.Clear();
+			}
+            
+            
+            // CSGFactory.buildContext.SetVisualMapping(this, generatedPolygons);
+            _cache.SetVisualBuiltPolygons(generatedPolygons);
+            _cache.SetBuilt();
+            _cache.shouldBuildVisual = false;
+            changed = true;
+            
             if (!changed) return generatedPolygonsCache;
             
             
@@ -415,10 +409,10 @@ namespace Sabresaurus.SabreCSG
             foreach (var source in shape.GetCollisionVertices(this))
             {
                 Vector3[] lastDivision = null;
-                foreach (var intersectingBrush in brushCache.IntersectingVisualBrushes)
+                foreach (var intersectingBrush in _cache.IntersectingVisualBrushes)
                 {
                     if (intersectingBrush.Mode != CSGMode.Subtract) continue;
-                    if (intersectingBrush.BrushCache.index < brushCache.index) continue;
+                    if (intersectingBrush.Cache.index < _cache.index) continue;
                     foreach (var intersectingPolygon in intersectingBrush.GetPolygons())
                     {
                         if ((lastDivision ?? source).SplitPointCloud(intersectingPolygon.Plane, out var front, out var back))
@@ -554,12 +548,12 @@ namespace Sabresaurus.SabreCSG
 
         private void Start()
         {
-            cachedWorldTransform = new WorldTransformData(transform);
+            transformCache = new BrushTransformCache(this);
             EnsureWellFormed();
 
             Invalidate(false);
 
-            if (brushCache == null || brushCache.Polygons == null || brushCache.Polygons.Length == 0)
+            if (_cache == null || _cache.Polygons == null || _cache.Polygons.Length == 0)
             {
                 RecachePolygons(true);
             }
@@ -722,13 +716,13 @@ namespace Sabresaurus.SabreCSG
 
         public override void RecachePolygons(bool markUnbuilt)
         {
-            if (brushCache == null)
+            if (_cache == null)
             {
-                brushCache = new BrushCache();
+                _cache = new BrushCache();
             }
             Polygon[] cachedTransformedPolygons = GenerateTransformedPolygons();
             Bounds cachedTransformedBounds = GetBoundsTransformed();
-            brushCache.Set(mode, cachedTransformedPolygons, cachedTransformedBounds, markUnbuilt);
+            _cache.Set(mode, cachedTransformedPolygons, cachedTransformedBounds, markUnbuilt);
         }
 
         public override void RecalculateIntersections()
@@ -765,11 +759,11 @@ namespace Sabresaurus.SabreCSG
             // if (skip) return;
             // Debug.Log("recalculating intersections for primitive brush", this);
             
-            List<Brush> previousVisualIntersections = brushCache.IntersectingVisualBrushes;
+            List<Brush> previousVisualIntersections = _cache.IntersectingVisualBrushes;
 
             List<Brush> intersectingVisualBrushes = CalculateIntersectingBrushes(this, brushes);
 
-            brushCache.SetIntersection(intersectingVisualBrushes);
+            _cache.SetIntersection(intersectingVisualBrushes);
 
             if (isRootChange)
             {
@@ -823,7 +817,7 @@ namespace Sabresaurus.SabreCSG
                     // Brush intersection has changed
                     brushesToRecalcAndRebuild[i].RecalculateIntersections(brushes, false);
                     // Brush needs to be built
-                    brushesToRecalcAndRebuild[i].BrushCache.SetUnbuilt();
+                    brushesToRecalcAndRebuild[i].Cache.SetUnbuilt();
                 }
 
                 // Brushes that remain intersecting should recalc their intersection lists just in case sibling order has changed
@@ -858,36 +852,13 @@ namespace Sabresaurus.SabreCSG
             }
         }
 
-        //        public void OnDrawGizmosSelected()
-        //        {
-        //            // Ensure Edit Mode is on
-        //            GetCSGModel().EditMode = true;
-        //        }
-        //
-        //        public void OnDrawGizmos()
-        //        {
-        //            EnsureWellFormed();
-        //
-        //            //			Gizmos.color = Color.green;
-        //            //			for (int i = 0; i < PolygonFactory.hackyDisplay1.Count; i++)
-        //            //			{
-        //            //				Gizmos.DrawSphere(PolygonFactory.hackyDisplay1[i], 0.2f);
-        //            //			}
-        //            //
-        //            //			Gizmos.color = Color.red;
-        //            //			for (int i = 0; i < PolygonFactory.hackyDisplay2.Count; i++)
-        //            //			{
-        //            //				Gizmos.DrawSphere(PolygonFactory.hackyDisplay2[i], 0.2f);
-        //            //			}
-        //        }
-
         private void OnDisable()
         {
             // OnDisable is called on recompilation, so make sure we only process when needed
             if (this.enabled == false || (gameObject.activeInHierarchy == false && transform.root.gameObject.activeInHierarchy == true))
             {
                 // Copy the intersections list since the source list will change as we call recalculate on other brushes
-                List<Brush> intersectingVisualBrushes = new List<Brush>(brushCache.IntersectingVisualBrushes);
+                List<Brush> intersectingVisualBrushes = new List<Brush>(_cache.IntersectingVisualBrushes);
 
                 for (int i = 0; i < intersectingVisualBrushes.Count; i++)
                 {
@@ -895,7 +866,7 @@ namespace Sabresaurus.SabreCSG
                     {
                         // intersectingVisualBrushes[i].RecalculateIntersections();
                         intersectingVisualBrushes[i].RemoveIntersection(this);
-                        intersectingVisualBrushes[i].BrushCache.SetUnbuilt();
+                        intersectingVisualBrushes[i].Cache.SetUnbuilt();
                     }
                 }
             }
@@ -906,22 +877,24 @@ namespace Sabresaurus.SabreCSG
             RecalculateIntersections();
             Invalidate(true);
         }
+        
+        private BrushTransformCache transformCache;
 
-        // protected override void Update()
-        // {
-        //     base.Update();
-        //
-        //     if (!tracked)
-        //     {
-        //         UpdateTracking();
-        //     }
-        //
-        //     // If the transform has changed, needs rebuild
-        //     if (cachedWorldTransform.SetFromTransform(transform))
-        //     {
-        //         Invalidate(true);
-        //     }
-        // }
+        protected override void Update()
+        {
+            // If the transform has changed locally, needs rebuild
+            if (shape == null) return;
+            if (!transformCache.SetFromTransform(this)) return;
+            
+            RecalculateIntersections();
+            foreach (Brush intersectingBrush in _cache.IntersectingVisualBrushes)
+            {
+                intersectingBrush.Invalidate(true);
+                intersectingBrush.Cache.shouldBuildVisual = true;
+            }
+            Invalidate(true);
+            _cache.shouldBuildVisual = true;
+        }
 
         /// <summary>
         /// Tells the brush it has changed
@@ -933,12 +906,6 @@ namespace Sabresaurus.SabreCSG
             {
                 return;
             }
-
-            // previous versions of sabrecsg used to use mesh colliders for ray collision, but that's no longer the case so we clean them up.
-            MeshCollider[] meshColliders = GetComponents<MeshCollider>();
-            if (meshColliders.Length > 0)
-                for (int i = 0; i < meshColliders.Length; i++)
-                    DestroyImmediate(meshColliders[i]);
 
             // Make sure there is a mesh filter on this object
             MeshFilter meshFilter = gameObject.AddOrGetComponent<MeshFilter>();
@@ -1023,12 +990,6 @@ namespace Sabresaurus.SabreCSG
 
             objectVersionSerialized++;
             objectVersionUnserialized = objectVersionSerialized;
-
-            if (cachedWorldTransform == null)
-            {
-                cachedWorldTransform = new WorldTransformData(transform);
-            }
-            cachedWorldTransform.SetFromTransform(transform);
         }
 
         public override void UpdateVisibility()
@@ -1242,7 +1203,7 @@ namespace Sabresaurus.SabreCSG
         {
             if (forceRebuild)
             {
-                brushCache.SetUnbuilt();
+                _cache.SetUnbuilt();
                 RecachePolygons(true);
                 RecalculateIntersections(brushes, false);
             }

@@ -492,7 +492,7 @@ namespace Sabresaurus.SabreCSG
 
                     foreach (var brush in matchedBrushes.Values)
                     {
-                        brush.BrushCache.SetUnbuilt();
+                        brush.Cache.SetUnbuilt();
                     }
                     
                     lastWorldPoint = currentWorldPoint;
@@ -1247,11 +1247,10 @@ namespace Sabresaurus.SabreCSG
 
             // Inform the brush cache that the polygons have changed, but that a rebuild isn't necessary
             brush.RecachePolygons(false);
-            foreach (var cache in brush.caches)
-            {
-                cache.shouldBuildVisual = true;
-                cache.SetUnbuilt();
-            }
+            
+            brush.Cache.shouldBuildVisual = true;
+            brush.Cache.SetUnbuilt();
+            
             EditorHelper.SetDirty(brush as PrimitiveBrush);
         }
 
@@ -1468,11 +1467,8 @@ namespace Sabresaurus.SabreCSG
                 {
                     ChangePolygonMaterial(polygon, newMaterial);
                     matchedBrushes[polygon].RecachePolygons(false);
-                    foreach (var cache in matchedBrushes[polygon].caches)
-                    {
-                        cache.shouldBuildVisual = true;
-                        cache.SetUnbuilt();
-                    }
+                    matchedBrushes[polygon].Cache.shouldBuildVisual = true;
+                    matchedBrushes[polygon].Cache.SetUnbuilt();
                 }
             }
         }
@@ -2948,11 +2944,11 @@ namespace Sabresaurus.SabreCSG
 
             matchedBrushes[polygon].RecachePolygons(true);
 
-            for (int i = 0; i < matchedBrushes[polygon].BrushCache.BuiltVisualPolygons.Count; i++)
+            for (int i = 0; i < matchedBrushes[polygon].Cache.BuiltVisualPolygons.Count; i++)
             {
-                if (matchedBrushes[polygon].BrushCache.BuiltVisualPolygons[i].UniqueIndex == polygon.UniqueIndex)
+                if (matchedBrushes[polygon].Cache.BuiltVisualPolygons[i].UniqueIndex == polygon.UniqueIndex)
                 {
-                    matchedBrushes[polygon].BrushCache.BuiltVisualPolygons[i].Material = destinationMaterial;
+                    matchedBrushes[polygon].Cache.BuiltVisualPolygons[i].Material = destinationMaterial;
                 }
             }
 

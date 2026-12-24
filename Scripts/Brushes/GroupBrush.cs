@@ -52,7 +52,6 @@ namespace Sabresaurus.SabreCSG
 
 
         public BrushCache[] cacheCache;
-        public override BrushCache[] caches => cacheCache;
         public override List<Polygon> Build(out bool changed)
         {
             changed = false;
@@ -88,7 +87,8 @@ namespace Sabresaurus.SabreCSG
         {
             List<BrushCache> brushCaches = new List<BrushCache>();
             foreach (var child in children)
-                brushCaches.AddRange(child.caches);
+                if (child is Brush brush)
+                    brushCaches.Add(brush.Cache);
             return brushCaches.ToArray();
         }
 

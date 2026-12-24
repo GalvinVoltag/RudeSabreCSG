@@ -98,7 +98,7 @@ namespace Sabresaurus.SabreCSG
 					{
 						if(intersectingVisualBrushes[i] != null)
 						{
-							intersectingVisualBrushCaches.Add(intersectingVisualBrushes[i].BrushCache);
+							intersectingVisualBrushCaches.Add(intersectingVisualBrushes[i].Cache);
 						}
 						else
 						{
@@ -276,7 +276,7 @@ namespace Sabresaurus.SabreCSG
 			intersectingVisualBrushCaches = new List<BrushCache>(intersectingVisualBrushes.Count);
 			for (int i = 0; i < intersectingVisualBrushes.Count; i++) 
 			{
-				intersectingVisualBrushCaches.Add(intersectingVisualBrushes[i].BrushCache);
+				intersectingVisualBrushCaches.Add(intersectingVisualBrushes[i].Cache);
 			}
 		}
 

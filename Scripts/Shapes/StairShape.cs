@@ -8,8 +8,13 @@ namespace Sabresaurus.SabreCSG
     public class StairShape : BrushShape
     {
         public int steps = 6;
-        public float UVSize = 1;
+        public int oldSteps = 6;
         
+        public float UVSize = 1;
+        public float oldUVSize = 1;
+
+        public override bool isChanged => steps != oldSteps || UVSize != oldUVSize;
+
         public override string DisplayName => "Stair";
 
         public override string IconPath => "Gizmos/ButtonStairs.png";
@@ -99,14 +104,14 @@ namespace Sabresaurus.SabreCSG
 
         public override void DrawSettings(Brush brush)
         {
-            int oldSteps = steps;
             steps = Mathf.Max(EditorGUILayout.IntField("Steps: ", steps), 2);
             
-            float oldUVSize = UVSize;
             UVSize = EditorGUILayout.FloatField("UV Size: ", UVSize);
             
             if ((steps != oldSteps || !Mathf.Approximately(oldUVSize, UVSize)) && brush is PrimitiveBrush primitive)
             {
+                oldSteps = steps;
+                oldUVSize = UVSize;
                 Undo.RecordObject(primitive, "Change Stair Step Count");
                 Bounds localBounds = brush.GetBounds();
                 primitive.sourcePolygons = GetSourcePolygons(brush);

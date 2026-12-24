@@ -26,7 +26,6 @@ namespace Sabresaurus.SabreCSG
 			get;
 		}
 		
-		public override BrushCache[] caches => generatedBrushes.Select(brush => brush.BrushCache).ToArray();
 		public override List<Polygon> Build(out bool changed)
 		{
 			changed = false;

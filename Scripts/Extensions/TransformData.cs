@@ -9,15 +9,15 @@ namespace Sabresaurus.SabreCSG
 	/// Container for information usually held by a Transform
 	/// </summary>
 	[Serializable]
-	public class TransformData
+	public struct TransformCache
 	{
-		public Vector3 LocalPosition = Vector3.zero;
-		public Quaternion LocalRotation = Quaternion.identity;
-		public Vector3 LocalScale = Vector3.one;
+		public Vector3 LocalPosition;
+		public Quaternion LocalRotation;
+		public Vector3 LocalScale;
 		public Transform Parent;
 		public int SiblingIndex;
 
-		public TransformData (Transform sourceTransform)
+		public TransformCache (Transform sourceTransform)
 		{
 			this.LocalPosition = sourceTransform.localPosition;
 			this.LocalRotation = sourceTransform.localRotation;

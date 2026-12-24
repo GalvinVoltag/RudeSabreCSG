@@ -309,7 +309,7 @@ namespace Sabresaurus.SabreCSG
                     if (!B || !B.IsVisible || !B.gameObject.activeInHierarchy)
                         continue;
             
-                    if (!B.BrushCache.Bounds.IntersectRay(ray, out var dist))
+                    if (!B.Cache.Bounds.IntersectRay(ray, out var dist))
                         continue;
             
                     if (dist > distance)
@@ -320,7 +320,7 @@ namespace Sabresaurus.SabreCSG
                 }
             
                 if (brush == null) return null;
-                return GeometryHelper.RaycastPolygons(brush.BrushCache.builtVisualPolygons, ray, out distance);
+                return GeometryHelper.RaycastPolygons(brush.Cache.builtVisualPolygons, ray, out distance);
             
             }
             
@@ -335,8 +335,8 @@ namespace Sabresaurus.SabreCSG
                     if (!B || !B.IsVisible || !B.gameObject.activeInHierarchy)
                         continue;
             
-                    if (B.BrushCache.Bounds.IntersectRay(ray, out var dist))
-                        results.AddRange(GeometryHelper.RaycastPolygonsAll(B.BrushCache.builtVisualPolygons, ray));
+                    if (B.Cache.Bounds.IntersectRay(ray, out var dist))
+                        results.AddRange(GeometryHelper.RaycastPolygonsAll(B.Cache.builtVisualPolygons, ray));
                 }
             
                 if (results.Count == 0) return null;
@@ -540,11 +540,12 @@ namespace Sabresaurus.SabreCSG
             
             int polygonUniqueID = 0;
             bool shouldRebuild = false;
-            for (int i = 0; i < brushes.Count; i++) 
+            for (int i = 0; i < brushes.Count; i++)
             {
-                brushes[i].BrushCache.index = i; // set brush index
+                if (forceRebuild) brushes[i].Cache.shouldBuildVisual = true;
+                brushes[i].Cache.index = i; // set brush index
                 polygonUniqueID += brushes[i].AssignUniqueIDs(polygonUniqueID); // set unique indexes
-                if (brushes[i].BrushCache.shouldBuildVisual) shouldRebuild = true;
+                if (brushes[i].Cache.shouldBuildVisual) shouldRebuild = true;
             }
 
             if (!shouldRebuild) return;
@@ -555,16 +556,7 @@ namespace Sabresaurus.SabreCSG
                 Transform child = transform.GetChild(i);
                 BrushBase brush = child.GetComponent<BrushBase>();
                 if (brush == null) continue;
-				
-                if (brush.caches == null)
-                {
-                    Debug.LogWarning("skipping brush", brush);
-                    continue;
-                }
-				
-                if (forceRebuild)
-                    foreach (var cache in brush.caches)
-                        cache.shouldBuildVisual = true; 
+                
                 List<Polygon> builtPolygons = brush.Build(out bool changed);
 
                 if (!changed)
@@ -2062,7 +2054,7 @@ namespace Sabresaurus.SabreCSG
                     PrimitiveBrush brush = Selection.gameObjects[i].GetComponent<PrimitiveBrush>();
                     if (brush != null) // If there's actually a brush attached to the game object
                     {
-                        polygonsToExport.AddRange(brush.BrushCache.BuiltVisualPolygons.DeepCopy());
+                        polygonsToExport.AddRange(brush.Cache.BuiltVisualPolygons.DeepCopy());
                     }
                 }
             }

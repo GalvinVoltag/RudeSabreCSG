@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data.OleDb;
 using UnityEditor;
 using UnityEngine;
 
@@ -9,8 +10,14 @@ namespace Sabresaurus.SabreCSG
     public class SphereShape : BrushShape
     {
         public int lateralResolution = 6;
-        public int longitudinalResolution = 12;
+        public int oldLateralResolution = 6;
         
+        public int longitudinalResolution = 12;
+        public int oldLongitudinalResolution = 12;
+
+        public override bool isChanged => longitudinalResolution != oldLongitudinalResolution ||
+                                          lateralResolution != oldLateralResolution;
+
         public override string DisplayName => "Sphere";
 
         public override string IconPath => "Gizmos/ButtonSphere.png";
@@ -36,14 +43,14 @@ namespace Sabresaurus.SabreCSG
 
         public override void DrawSettings(Brush brush)
         {
-            int oldLateralResolution = lateralResolution;
             lateralResolution = Mathf.Max(EditorGUILayout.IntField("Lateral Resolution: ", lateralResolution), 2);
             
-            int oldLongitudinalResolution = longitudinalResolution;
             longitudinalResolution = Mathf.Max(EditorGUILayout.IntField("Longitudinal Resolution: ", longitudinalResolution), 3);
             
-            if ((oldLateralResolution != lateralResolution || oldLongitudinalResolution != longitudinalResolution) && brush is PrimitiveBrush primitive)
+            if (isChanged && brush is PrimitiveBrush primitive)
             {
+                oldLateralResolution = lateralResolution;
+                oldLongitudinalResolution = longitudinalResolution;
                 Undo.RecordObject(primitive, "Change Sphere Resolution");
                 Bounds localBounds = brush.GetBounds();
                 primitive.sourcePolygons = GetSourcePolygons(brush);

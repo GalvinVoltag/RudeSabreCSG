@@ -20,6 +20,8 @@ namespace Sabresaurus.SabreCSG
         public abstract string DisplayName { get; }
         
         public abstract string IconPath { get; }
+        
+        public abstract bool isChanged { get; }
 
         public abstract Polygon[] GetSourcePolygons(Brush brush);
 

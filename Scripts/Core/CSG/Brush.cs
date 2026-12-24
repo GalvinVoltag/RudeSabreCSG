@@ -74,19 +74,7 @@ namespace Sabresaurus.SabreCSG
 		protected bool isBrushConvex = true;
 
 		[SerializeField]
-		protected BrushCache brushCache = null;
-
-		public BrushCache[] cacheCache = new BrushCache[1] { null };
-
-		public override BrushCache[] caches
-		{
-			get
-			{
-				if (brushCache != null && cacheCache[0] != brushCache)
-					cacheCache[0] = brushCache;
-				return cacheCache;
-			}
-		}
+		protected BrushCache _cache = null;
 		
 		public bool IsBrushConvex {
 			get {
@@ -94,9 +82,9 @@ namespace Sabresaurus.SabreCSG
 			}
 		}
 
-		public BrushCache BrushCache {
+		public BrushCache Cache {
 			get {
-				return brushCache;
+				return _cache;
 			}
 		}
 		
@@ -115,27 +103,22 @@ namespace Sabresaurus.SabreCSG
 
 		public abstract void PrepareToBuild(List<Brush> brushes, bool forceRebuild);
 
-		internal void RemoveIntersection(Brush brush)
+		internal void RemoveIntersection(Brush brush, bool bothWays = false)
 		{
-			foreach (BrushCache selfCache in caches)
-			{
-				selfCache.IntersectingVisualBrushes.Remove(brush);
-				foreach (BrushCache cache in brush.caches)
-				{
-					selfCache.IntersectingVisualBrushCaches.Remove(cache);
-				}
-			}
+
+			_cache.IntersectingVisualBrushes.Remove(brush);
+			_cache.IntersectingVisualBrushCaches.Remove(brush._cache);
+			if (!bothWays) return;
+			brush._cache.IntersectingVisualBrushes.Remove(this);
+			brush._cache.IntersectingVisualBrushCaches.Remove(_cache);
 		}
-		internal void AddIntersection(Brush brush)
+		internal void AddIntersection(Brush brush, bool bothWays = false)
 		{
-			foreach (BrushCache selfCache in caches)
-			{
-				selfCache.IntersectingVisualBrushes.Add(brush);
-				foreach (BrushCache cache in brush.caches)
-				{
-					selfCache.IntersectingVisualBrushCaches.Add(cache);
-				}
-			}
+			_cache.IntersectingVisualBrushes.Add(brush);
+			_cache.IntersectingVisualBrushCaches.Add(brush._cache);
+			if (!bothWays) return;
+			brush._cache.IntersectingVisualBrushes.Add(this);
+			brush._cache.IntersectingVisualBrushCaches.Add(_cache);
 		}
 		
 		protected static List<Brush> CalculateIntersectingBrushes(Brush sourceBrush, List<Brush> brushes)
@@ -152,7 +135,7 @@ namespace Sabresaurus.SabreCSG
 			}
 			
 
-			BrushCache sourceCache = sourceBrush.BrushCache;
+			BrushCache sourceCache = sourceBrush.Cache;
 
 			List<Brush> intersectingBrushes = new List<Brush>();
 
@@ -166,7 +149,7 @@ namespace Sabresaurus.SabreCSG
 			{
 				if(brushes[i] != null)
 				{
-					if (brushes[i].brushCache == sourceCache)
+					if (brushes[i]._cache == sourceCache)
 						continue;
 					if(brushes[i].mode == CSGMode.NoCSG || brushes[i].mode == CSGMode.Volume)
 					{
@@ -174,7 +157,7 @@ namespace Sabresaurus.SabreCSG
 						continue;
 					}
 
-					BrushCache brushCache = brushes[i].BrushCache;
+					BrushCache brushCache = brushes[i].Cache;
 					if (brushCache.Bounds.IntersectsApproximate(targetBounds))
 					{
 						intersectingBrushes.Add(brushes[i]);
@@ -196,7 +179,7 @@ namespace Sabresaurus.SabreCSG
 						continue;
 					}
 
-					BrushCache brushCache = brushes[i].BrushCache;
+					BrushCache brushCache = brushes[i].Cache;
 					if(brushCache.Bounds.IntersectsApproximate(targetBounds))
 					{
 						intersectingBrushes.Add(brushes[i]);
@@ -234,7 +217,7 @@ namespace Sabresaurus.SabreCSG
 						continue;
 					}
 
-					BrushCache brushCache = brushes[i].BrushCache;
+					BrushCache brushCache = brushes[i].Cache;
 					if(brushCache.Bounds.IntersectsApproximate(targetBounds))
 					{
 						if(GeometryHelper.PolyhedraIntersect(brushCache.Polygons, targetPolygons))

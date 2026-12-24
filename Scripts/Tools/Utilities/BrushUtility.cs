@@ -191,7 +191,7 @@ namespace Sabresaurus.SabreCSG
 
             foreach (PrimitiveBrush brush in brushes)
             {
-                intersections.AddRange(brush.BrushCache.IntersectingVisualBrushes);
+                intersections.AddRange(brush.Cache.IntersectingVisualBrushes);
             }
 
             foreach (PrimitiveBrush brush in brushes)

@@ -201,9 +201,8 @@ namespace Sabresaurus.SabreCSG
                     foreach (BrushModifier modifier in BrushTarget.modifiers)
                         if (modifier.changed)
                             anyChanges = true;
-                    if (anyChanges)
-                        foreach (BrushCache cache in BrushTarget.caches)
-                            cache.shouldBuildVisual = true;
+                    if (anyChanges && BrushTarget is Brush brush)
+                        brush.Cache.shouldBuildVisual = true;
                 }
                 // EditorGUILayout.EndScrollView();
             }

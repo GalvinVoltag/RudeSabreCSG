@@ -54,14 +54,11 @@ namespace Sabresaurus.SabreCSG
                 Bounds localBounds = brush.GetBounds();
                 brush.shape = newShape;
                 brush.sourcePolygons = newShape.GetSourcePolygons(brush);
+                brush.Invalidate(true);
 
                 if (localBounds.size != new Vector3(2, 2, 2))
                 {
                     BrushUtility.Resize(brush, localBounds.size);
-                }
-                else
-                {
-                    brush.Invalidate(true);
                 }
             }
         }

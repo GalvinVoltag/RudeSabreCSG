@@ -1,4 +1,5 @@
 using System;
+using System.Text;
 using UnityEngine;
 
 namespace Sabresaurus.SabreCSG
@@ -6,6 +7,7 @@ namespace Sabresaurus.SabreCSG
     [Serializable]
     public class CubeShape : BrushShape
     {
+        public override bool isChanged => false;
         public override string DisplayName => "Cube";
 
         public override string IconPath => "Gizmos/ButtonCube.png";

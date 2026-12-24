@@ -93,11 +93,11 @@ namespace Sabresaurus.SabreCSG
             reflectionProbeUsageProperty = serializedObject.FindProperty("buildSettings.ReflectionProbeUsage");
 
             defaultPhysicsMaterialProperty = serializedObject.FindProperty("buildSettings.DefaultPhysicsMaterial");
-            defaultVisualMaterialProperty = serializedObject.FindProperty("buildSettings.DefaultVisualMaterial");
+            defaultVisualMaterialProperty = serializedObject.FindProperty("buildSettings._defaultVisualMaterial");
 
             // Build settings from the last build
             lastBuildDefaultPhysicsMaterialProperty = serializedObject.FindProperty("lastBuildSettings.DefaultPhysicsMaterial");
-            lastBuildDefaultVisualMaterialProperty = serializedObject.FindProperty("lastBuildSettings.DefaultVisualMaterial");
+            lastBuildDefaultVisualMaterialProperty = serializedObject.FindProperty("lastBuildSettings._defaultVisualMaterial");
         }
 
         private UnityEditorInternal.ReorderableList modifierListReorderable;

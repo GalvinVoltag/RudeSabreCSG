@@ -139,7 +139,7 @@ namespace Sabresaurus.SabreCSG
                 for (int candidate = 0; candidate < subtractiveBrushIndex; candidate++)
                 {
                     if (CanBeCarved(brushes[candidate])
-                        && GeometryHelper.PolyhedronContainsPoint(brushes[candidate].BrushCache.Polygons, probePoint))
+                        && GeometryHelper.PolyhedronContainsPoint(brushes[candidate].Cache.Polygons, probePoint))
                     {
                         carvedAreas[candidate] += doubleArea;
                     }
